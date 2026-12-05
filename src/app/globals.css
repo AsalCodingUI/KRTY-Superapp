@@ -1369,16 +1369,19 @@
 /* The same WebKit bug (bug 327003, fixed in WebKit 323487@main): a layer
    that gains or loses a clipping layer leaves its composited children at
    the old offset, so on hover parts of the page jump, vanish or are cut
-   off. Transitions, animations and will-change make layers come and go
-   with every hover; without them the page stays put. Blend modes (the
-   sheet's shadow, inked chrome, light thumbs) put the page's layers over
-   ⌘K's glass now and then: plain there. Only the loading indicators keep
-   moving. Lift once macOS ships the fix. */
+   off. Transform, opacity and filter transitions, animations and
+   will-change make layers come and go with every hover; without them the
+   page stays put. Colour and shadow transitions paint in place (no layer),
+   so hovers still fade. Blend modes (the sheet's shadow, inked chrome,
+   light thumbs) put the page's layers over ⌘K's glass now and then: plain
+   there. Of the animations only the loading indicators keep moving. Lift
+   once macOS ships the fix (seen on macOS 27.3 beta, build 26C5056a). */
 @supports (font: -apple-system-body) {
   *,
   *::before,
   *::after {
-    transition: none !important;
+    transition-property: color, background-color, border-color, outline-color,
+      text-decoration-color, fill, stroke, box-shadow !important;
     animation: none !important;
     will-change: auto !important;
     mix-blend-mode: normal !important;
