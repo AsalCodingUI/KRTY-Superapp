@@ -2,7 +2,7 @@
 
 import { createClient } from "@/shared/api/supabase/client"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useCallback } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 
 /** A row of lead_sources (migrations/lead_sources.sql): one shared list,
  *  the same for every PM and stakeholder. */
@@ -112,4 +112,79 @@ export function useLeadWriter() {
     remove: (id: string) =>
       run(supabase().from("lead_sources").delete().eq("id", id)),
   }
+}
+
+/**
+ * "Selalu aktif": the sites Kretya Flow keeps loaded in the background on
+ * this Mac (their notifications and unread counts always come in, and they
+ * load again when their page dies). The others load when opened and close
+ * after a while unseen, to spare memory. Each person's choice on this
+ * device; until they choose, the inboxes and the studio's portfolios.
+ */
+const PINNED_KEY = "krty-leads-pinned"
+const PINNED_EVENT = "krty-leads-pinned"
+const PINNED_BY_DEFAULT = [
+  /(^|\.)mail\.google\.com$/,
+  /hostinger\./,
+  /(^|\.)dribbble\.com$/,
+  /(^|\.)behance\.net$/,
+]
+
+function readPinned(): Record<string, boolean> {
+  try {
+    const v = JSON.parse(localStorage.getItem(PINNED_KEY) ?? "{}")
+    return v && typeof v === "object" ? v : {}
+  } catch {
+    return {}
+  }
+}
+
+let pinnedRaw: string | null = null
+let pinnedCache: Record<string, boolean> = {}
+function pinnedSnapshot() {
+  let raw: string | null = null
+  try {
+    raw = localStorage.getItem(PINNED_KEY)
+  } catch {}
+  if (raw !== pinnedRaw) {
+    pinnedRaw = raw
+    pinnedCache = readPinned()
+  }
+  return pinnedCache
+}
+
+function subscribePinned(cb: () => void) {
+  window.addEventListener(PINNED_EVENT, cb)
+  window.addEventListener("storage", cb)
+  return () => {
+    window.removeEventListener(PINNED_EVENT, cb)
+    window.removeEventListener("storage", cb)
+  }
+}
+
+/** Whether `site` stays loaded, given this device's choices. */
+export function isPinned(
+  site: Pick<LeadSite, "id" | "url">,
+  choices: Record<string, boolean>,
+) {
+  const chosen = choices[site.id]
+  if (typeof chosen === "boolean") return chosen
+  const host = hostOf(site.url)
+  return PINNED_BY_DEFAULT.some((re) => re.test(host))
+}
+
+export function setPinned(id: string, pinned: boolean) {
+  try {
+    localStorage.setItem(
+      PINNED_KEY,
+      JSON.stringify({ ...readPinned(), [id]: pinned }),
+    )
+  } catch {}
+  window.dispatchEvent(new Event(PINNED_EVENT))
+}
+
+/** This device's "Selalu aktif" choices (live). */
+const NO_CHOICES: Record<string, boolean> = {}
+export function usePinnedChoices() {
+  return useSyncExternalStore(subscribePinned, pinnedSnapshot, () => NO_CHOICES)
 }

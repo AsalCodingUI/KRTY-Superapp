@@ -14,6 +14,7 @@ export const inApp = () => Boolean(tauri())
 export async function showLead(
   id: string,
   url: string,
+  name: string,
   rect: {
     x: number
     y: number
@@ -22,6 +23,10 @@ export async function showLead(
     /** The sheet's corner radius (px), and whether the left corners too. */
     radius?: number
     roundLeft?: boolean
+    /** Hand the site the window's focus (keys go to it). Only when it's
+     *  opened; a placement update (resize, a side panel) leaves the focus
+     *  where it is. */
+    focus?: boolean
   },
 ): Promise<boolean> {
   const t = tauri()
@@ -36,6 +41,8 @@ export async function showLead(
       height: Math.round(rect.height),
       radius: rect.radius ?? 0,
       roundLeft: rect.roundLeft ?? false,
+      name,
+      focus: rect.focus ?? false,
     })
     return true
   } catch {
@@ -55,6 +62,23 @@ export async function hideLeads() {
 export async function preloadLead(id: string, url: string) {
   try {
     await tauri()?.core.invoke("lead_preload", { id, url })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The app's list of sites and which stay loaded ("Selalu aktif"): a pinned
+ * site loads in the background and comes back when its page dies or it was
+ * closed; the others load when opened and close after a while unseen.
+ * Views of sites no longer in `sites` close. False in a build without it.
+ */
+export async function syncLeads(
+  sites: { id: string; url: string; name: string; pinned: boolean }[],
+) {
+  try {
+    await tauri()?.core.invoke("lead_sync", { sites })
     return true
   } catch {
     return false
@@ -123,10 +147,14 @@ export async function leadState(id: string): Promise<LeadState | null> {
   }
 }
 
-/** The unread count a site puts in its title ("Inbox (3)", "(12) Telegram
- *  Web"), or 0. */
+/** The unread count a site puts in its title, or 0: a leading "(12)"
+ *  (Telegram, WhatsApp, Discord), the inbox's "Inbox (3)" (Gmail, mail
+ *  apps). Not any other "(2)": an open email's subject can hold one. */
 export function unreadOf(title: string | null | undefined): number {
-  const m = title?.match(/\((\d[\d.,]*)\)/)
+  if (!title) return 0
+  const m =
+    title.match(/^\s*\((\d[\d.,]*)\)/) ??
+    title.match(/(?:inbox|kotak masuk|pesan masuk)\s*\((\d[\d.,]*)\)/i)
   return m ? Number(m[1].replace(/[.,]/g, "")) || 0 : 0
 }
 

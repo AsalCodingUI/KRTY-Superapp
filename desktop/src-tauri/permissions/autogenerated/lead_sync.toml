@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-lead-sync"
+description = "Enables the lead_sync command without any pre-configured scope."
+commands.allow = ["lead_sync"]
+
+[[permission]]
+identifier = "deny-lead-sync"
+description = "Denies the lead_sync command without any pre-configured scope."
+commands.deny = ["lead_sync"]

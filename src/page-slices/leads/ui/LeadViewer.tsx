@@ -104,13 +104,17 @@ export function LeadViewer({
     const el = area.current
     if (!el) return
     let frame = 0
+    let gone = false
+    // The first placement opens the site and hands it the keys; later
+    // ones (a resize, a side panel) leave the focus where it is.
+    let opened = false
     let covered: false | "small" | "modal" = false
     // The room side panels take from the site's left and right (px).
     let carve = { left: 0, right: 0 }
     const place = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(async () => {
-        if (covered) return
+        if (covered || gone) return
         const area = el.getBoundingClientRect()
         const r = {
           left: area.left + carve.left,
@@ -129,8 +133,9 @@ export function LeadViewer({
           : 0
         const squircle =
           typeof CSS !== "undefined" && CSS.supports("corner-shape", "squircle")
-        setNative(
-          await showLead(site.id, site.url, {
+        const focus = !opened
+        opened = true
+        const shown = await showLead(site.id, site.url, site.name, {
             x: r.left,
             y: r.top,
             width: r.width,
@@ -139,13 +144,16 @@ export function LeadViewer({
             roundLeft:
               carve.left > 0 ||
               (sheetBox ? Math.abs(r.left - sheetBox.left) < 2 : false),
-          }),
-        )
+            focus,
+          })
+        if (!gone) setNative(shown)
       })
     }
     const sizes = new ResizeObserver(place)
     sizes.observe(el)
     window.addEventListener("resize", place)
+    // A short window scrolls the page: the view follows the sheet.
+    document.addEventListener("scroll", place, true)
     let check = 0
     const recheck = () => {
       cancelAnimationFrame(check)
@@ -198,8 +206,9 @@ export function LeadViewer({
         if (over) {
           // The picture first, then the view out of the way.
           void snapshotLead(site.id).then(async (url) => {
-            // Closed again before the picture came: drop it.
-            if (covered !== "small") {
+            // Closed again before the picture came, or another site is
+            // open now: drop it.
+            if (covered !== "small" || gone) {
               if (url) URL.revokeObjectURL(url)
               return
             }
@@ -215,12 +224,14 @@ export function LeadViewer({
                 requestAnimationFrame(() => requestAnimationFrame(r)),
               )
             }
-            if (covered === "small") void hideLeads()
+            if (covered === "small" && !gone) void hideLeads()
           })
         } else {
           place()
           // The view is back on top; drop the picture once it has painted.
-          window.setTimeout(() => setShot(null), 120)
+          window.setTimeout(() => {
+            if (!gone) setShot(null)
+          }, 120)
         }
       })
     }
@@ -265,6 +276,7 @@ export function LeadViewer({
     document.addEventListener("mousemove", onMove)
     place()
     return () => {
+      gone = true
       cancelAnimationFrame(frame)
       cancelAnimationFrame(check)
       sizes.disconnect()
@@ -272,6 +284,7 @@ export function LeadViewer({
       document.removeEventListener("transitionend", recheck, true)
       document.removeEventListener("animationend", recheck, true)
       window.removeEventListener("resize", place)
+      document.removeEventListener("scroll", place, true)
       window.removeEventListener("focus", place)
       document.removeEventListener("visibilitychange", back)
       document.removeEventListener("mousemove", onMove)
@@ -435,7 +448,7 @@ function LeadToolbar({ id, fallback }: { id: string; fallback: string }) {
             size="icon-sm"
             aria-label={label}
             disabled={disabled}
-            className="text-foreground/55 hover:text-foreground"
+            className="text-muted-foreground hover:text-foreground"
             onClick={() => void navLead(id, action)}
           />
         }
@@ -462,7 +475,7 @@ function LeadToolbar({ id, fallback }: { id: string; fallback: string }) {
               variant="ghost"
               size="icon-sm"
               aria-label={t("openInBrowser")}
-              className="text-foreground/55 hover:text-foreground"
+              className="text-muted-foreground hover:text-foreground"
               nativeButton={false}
               render={<a href={url} target="_blank" rel="noreferrer" />}
             />

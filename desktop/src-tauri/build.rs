@@ -28,6 +28,7 @@ fn main() {
             "lead_snapshot",
             "leads_reset",
             "lead_preload",
+            "lead_sync",
         ]),
     ))
     .expect("failed to run tauri-build");

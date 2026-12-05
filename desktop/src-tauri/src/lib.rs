@@ -266,16 +266,10 @@ fn web_window<'a>(
     // A click on the window while another app is in front reaches the
     // page (a button, a row), instead of only bringing the window forward.
     .accept_first_mouse(true)
-    // Signed out (the sign-in page loads, after a sign-out or an expired
-    // session): the Leads sites close and lose their sign-ins.
-    .on_page_load(|view, payload| {
-        if payload.event() == tauri::webview::PageLoadEvent::Started
-            && is_app(payload.url())
-            && payload.url().path().starts_with("/login")
-        {
-            leads::leads_reset(view.app_handle().clone());
-        }
-    })
+    // Signing out resets the Leads sites (the page's afterSignOut calls
+    // leads_reset), and so does someone else signing in (LeadsPreloader).
+    // Not any load of /login: a redirect there for a moment (a session
+    // refresh, the VPN dropping) closed every site and lost its sign-in.
     .on_navigation(move |url| {
         if is_app(url) || is_embed(url) {
             return true;
@@ -664,7 +658,7 @@ fn notify(
     #[cfg(target_os = "macos")]
     {
         let _ = app;
-        mac_notify::show(&title, &body, path.as_deref(), sound.as_deref());
+        mac_notify::show(&title, None, &body, path.as_deref(), sound.as_deref());
     }
     #[cfg(not(target_os = "macos"))]
     {
@@ -816,10 +810,15 @@ pub(crate) mod mac_notify {
 
     /// `sound`: "none", "default" (macOS's), or a file bundled in the app's
     /// Resources ("kretya.aiff", picked in Settings → Notifikasi).
-    pub fn show(title: &str, body: &str, path: Option<&str>, sound: Option<&str>) {
+    /// `subtitle`: a line between the title and the body (a Leads site's
+    /// sender, under the site's name).
+    pub fn show(title: &str, subtitle: Option<&str>, body: &str, path: Option<&str>, sound: Option<&str>) {
         let center = UNUserNotificationCenter::currentNotificationCenter();
         let content = UNMutableNotificationContent::new();
         content.setTitle(&NSString::from_str(title));
+        if let Some(subtitle) = subtitle.filter(|s| !s.trim().is_empty()) {
+            content.setSubtitle(&NSString::from_str(subtitle));
+        }
         content.setBody(&NSString::from_str(body));
         match sound {
             Some("none") => {}
@@ -902,6 +901,7 @@ pub fn run() {
             leads::lead_report,
             leads::lead_snapshot,
             leads::lead_preload,
+            leads::lead_sync,
             leads::leads_reset
         ]);
     #[cfg(target_os = "macos")]

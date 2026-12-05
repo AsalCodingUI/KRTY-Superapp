@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
 import {
   Tooltip,
   TooltipContent,
@@ -31,14 +32,17 @@ import {
   RiPencilLine,
 } from "@/shared/ui/lucide-icons"
 import { PrefetchLink } from "@/components/prefetch-link"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { closeLead } from "../lib/desktop"
+import { closeLead, inApp } from "../lib/desktop"
 import {
   hostOf,
+  isPinned,
   normalizeUrl,
+  setPinned,
   useLeadSites,
   useLeadWriter,
+  usePinnedChoices,
   type LeadSite,
 } from "../model/data"
 import { leadHref } from "./lead-tree"
@@ -57,6 +61,11 @@ export function LeadsPage() {
   const writer = useLeadWriter()
   const [editing, setEditing] = useState<Editing>(null)
   const [removing, setRemoving] = useState<LeadSite | null>(null)
+  const choices = usePinnedChoices()
+  // "Selalu aktif" is Kretya Flow's (which sites it keeps loaded).
+  // (after mount: the server's render has no app).
+  const [desktop, setDesktop] = useState(false)
+  useEffect(() => setDesktop(inApp()), [])
   // Viewing as someone: their list, read-only.
   const readOnly = Boolean(isImpersonating)
 
@@ -108,6 +117,11 @@ export function LeadsPage() {
               {t("builtInNote")}
             </p>
           )}
+          {desktop && (
+            <p className="text-muted-foreground text-meta pb-3">
+              {t("alwaysOnHint")}
+            </p>
+          )}
           <GroupedList className="text-sm">
             {sites.map((site) => (
               <ListRow
@@ -128,6 +142,16 @@ export function LeadsPage() {
                     {hostOf(site.url)}
                   </span>
                 </PrefetchLink>
+                {desktop && (
+                  <label className="text-muted-foreground text-meta flex shrink-0 cursor-pointer items-center gap-2.5">
+                    <span>{t("alwaysOn")}</span>
+                    <Switch
+                      aria-label={t("alwaysOnFor", { name: site.name })}
+                      checked={isPinned(site, choices)}
+                      onCheckedChange={(on) => setPinned(site.id, on)}
+                    />
+                  </label>
+                )}
                 <div className="flex shrink-0 items-center gap-0.5">
                   {canEdit(site) && (
                     <>

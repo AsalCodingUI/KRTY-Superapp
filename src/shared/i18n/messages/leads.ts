@@ -8,7 +8,7 @@ const id = {
   namePlaceholder: "mis. LinkedIn",
   url: "Alamat",
   urlPlaceholder: "https://…",
-  urlInvalid: "Alamat harus diawali https://",
+  urlInvalid: "Alamatnya harus https:// dengan domain lengkap (mis. mail.google.com)",
   save: "Simpan",
   studio: "Default studio",
   mine: "Punya saya",
@@ -18,7 +18,7 @@ const id = {
   remove: "Hapus",
   removeTitle: "Hapus “{name}”?",
   removeDesc:
-    "Situs ini hilang dari Leads. Login di situs itu ikut tertutup di app.",
+    "Situs ini hilang dari Leads dan ditutup di app. Login-nya tetap tersimpan di Mac ini.",
   rename: "Edit situs",
   builtInNote:
     "Ini daftar bawaan. Tambah, edit dan hapus situs aktif setelah migrasi lead_sources dijalankan.",
@@ -40,9 +40,13 @@ const id = {
     "Versi app ini belum bisa membuka {name} di sini. Setelah diperbarui, situs ini terbuka langsung di sini dengan login yang tersimpan.",
   oldAppUpdate: "Periksa pembaruan",
   oldAppBrowser: "Buka di browser",
-  loadFailed: "Gagal memuat Leads. Migrasi lead_sources sudah dijalankan?",
+  loadFailed: "Gagal memuat daftar situs. Coba lagi sebentar lagi.",
   saveFailed: "Gagal menyimpan",
   notFound: "Situs ini tidak ada (lagi)",
+  alwaysOn: "Selalu aktif",
+  alwaysOnHint:
+    "Situs yang selalu aktif tetap dimuat di Kretya Flow, jadi notifikasi dan jumlah belum dibaca selalu masuk. Yang lain dimuat saat dibuka dan ditutup setelah 10 menit tidak dilihat, biar hemat memori. Pilihan ini cuma untuk Mac ini.",
+  alwaysOnFor: "Selalu aktif: {name}",
 }
 
 const en: Record<keyof typeof id, string> = {
@@ -55,7 +59,7 @@ const en: Record<keyof typeof id, string> = {
   namePlaceholder: "e.g. LinkedIn",
   url: "Address",
   urlPlaceholder: "https://…",
-  urlInvalid: "The address must start with https://",
+  urlInvalid: "The address must be https:// with a full domain (e.g. mail.google.com)",
   save: "Save",
   studio: "Studio default",
   mine: "Mine",
@@ -64,7 +68,7 @@ const en: Record<keyof typeof id, string> = {
   hidden: "Hidden",
   remove: "Remove",
   removeTitle: "Remove “{name}”?",
-  removeDesc: "It leaves Leads. Its sign-in in the app is closed too.",
+  removeDesc: "It leaves Leads and closes in the app. Its sign-in stays on this Mac.",
   rename: "Edit site",
   builtInNote:
     "These are the built-in sites. Adding, editing and removing sites turns on once the lead_sources migration has run.",
@@ -86,9 +90,13 @@ const en: Record<keyof typeof id, string> = {
     "This version of the app can't open {name} here yet. Once updated, it opens right here, signed in.",
   oldAppUpdate: "Check for updates",
   oldAppBrowser: "Open in browser",
-  loadFailed: "Couldn't load Leads. Has the lead_sources migration run?",
+  loadFailed: "Couldn't load the sites. Try again in a moment.",
   saveFailed: "Couldn't save",
   notFound: "This site doesn't exist (any more)",
+  alwaysOn: "Always on",
+  alwaysOnHint:
+    "Always-on sites stay loaded in Kretya Flow, so their notifications and unread counts always come in. The others load when opened and close after 10 minutes unseen, to save memory. This choice is for this Mac only.",
+  alwaysOnFor: "Always on: {name}",
 }
 
 export const leads = { id, en }

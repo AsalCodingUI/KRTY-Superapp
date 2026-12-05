@@ -47,6 +47,14 @@ const REPORTER: &str = r#"(() => {
     static requestPermission(callback) { if (callback) callback("granted"); return Promise.resolve("granted"); }
   }
   try { Object.defineProperty(window, "Notification", { value: LeadNotification, configurable: true, writable: true }); } catch (e) {}
+  // Sites that ask the Permissions API first (WhatsApp, Discord) hear
+  // "granted" too, as Notification.permission says.
+  try {
+    const perms = navigator.permissions, query = perms && perms.query && perms.query.bind(perms);
+    if (query) perms.query = (d) => d && d.name === "notifications"
+      ? Promise.resolve({ name: "notifications", state: "granted", status: "granted", onchange: null, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return false; } })
+      : query(d);
+  } catch (e) {}
   try {
     if (window.ServiceWorkerRegistration)
       ServiceWorkerRegistration.prototype.showNotification = function (title, options) { notify(title, options); return Promise.resolve(); };
@@ -191,21 +199,103 @@ pub fn settle_page(app: &AppHandle) {
 /// The site on show (its view's label), if any.
 static SHOWN_LEAD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Each site view's home page (label → url), for `watch`.
-static HOMES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
+/// A site the app knows of (by its view's label): where it lives, its name
+/// (for its banners), whether it stays loaded ("Selalu aktif") and when it
+/// was last on show.
+#[derive(Clone)]
+struct Site {
+    home: String,
+    name: Option<String>,
+    /// Kept loaded, and loaded again when its page dies or it's closed.
+    pinned: bool,
+    /// In the studio's list (lead_sync), not a page of its own (Password).
+    listed: bool,
+    seen: std::time::Instant,
+}
+
+static SITES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Site>>> =
     std::sync::LazyLock::new(Default::default);
 
-/// Every 30 s, a site whose page is gone (macOS ended its WebKit process
-/// under memory pressure, or it crashed) loads again, hidden or not: until
-/// then its messages and notifications stopped without a sign. Before,
-/// only opening the site brought it back.
+/// A site that isn't kept loaded closes after this long unseen (its
+/// sign-in stays in WebKit's store: it opens signed in again).
+const IDLE: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+
+/// Notes `label` lives at `url` (and its name, when given). True when it
+/// lived somewhere else before (its address in the list changed).
+fn remember(label_: &str, url: &str, name: Option<String>) -> bool {
+    let Ok(mut sites) = SITES.lock() else { return false };
+    match sites.get_mut(label_) {
+        Some(site) => {
+            let moved = site.home != url;
+            site.home = url.to_string();
+            if name.is_some() {
+                site.name = name;
+            }
+            moved
+        }
+        None => {
+            sites.insert(
+                label_.to_string(),
+                Site {
+                    home: url.to_string(),
+                    name,
+                    pinned: false,
+                    listed: false,
+                    seen: std::time::Instant::now(),
+                },
+            );
+            false
+        }
+    }
+}
+
+fn mark_seen(label_: &str) {
+    if let Ok(mut sites) = SITES.lock() {
+        if let Some(site) = sites.get_mut(label_) {
+            site.seen = std::time::Instant::now();
+        }
+    }
+}
+
+fn is_pinned(label_: &str) -> bool {
+    SITES
+        .lock()
+        .ok()
+        .and_then(|s| s.get(label_).map(|s| s.pinned))
+        .unwrap_or(false)
+}
+
+/// Every 30 s:
+/// - a site whose page is gone (macOS ended its WebKit process under
+///   memory pressure, or it crashed) loads again, hidden or not: until then
+///   its messages and notifications stopped without a sign;
+/// - a site kept loaded whose view was closed (or never made) loads again
+///   in the background;
+/// - a site not kept loaded, unseen for IDLE, closes (its memory back).
 pub fn watch(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(30));
-        let homes = HOMES.lock().map(|h| h.clone()).unwrap_or_default();
-        for (label_, home) in homes {
-            if let Some(view) = app.get_webview(&label_) {
-                revive(&view, &home);
+        let shown = SHOWN_LEAD.lock().ok().and_then(|s| s.clone());
+        let sites = SITES.lock().map(|s| s.clone()).unwrap_or_default();
+        for (label_, site) in sites {
+            let on_show = shown.as_deref() == Some(label_.as_str());
+            match app.get_webview(&label_) {
+                Some(view) => {
+                    if on_show {
+                        mark_seen(&label_);
+                    } else if !site.pinned && site.seen.elapsed() > IDLE {
+                        close_view(&app, &label_);
+                        continue;
+                    }
+                    revive(&view, &site.home);
+                }
+                None if site.pinned && site.listed => {
+                    // One at a time, as at start.
+                    if preload(&app, &label_, &site.home).is_ok() {
+                        std::thread::sleep(std::time::Duration::from_millis(1500));
+                    }
+                }
+                None => {}
             }
         }
     });
@@ -219,26 +309,28 @@ fn hide_all_but(app: &AppHandle, keep: Option<&str>) {
     }
 }
 
-/// Site views kept loaded at most (each is a WebKit process; Gmail and
-/// Telegram are heavy): all the studio's sites load in the background at
-/// start (lead_preload), so their notifications come in. The sign-in lives in WebKit's store, not the view,
-/// so a closed one opens signed in again.
-const KEEP: usize = 8;
+/// Sites not kept loaded ("Selalu aktif" off) that stay open at most once
+/// opened (each is a WebKit process); the ones kept loaded don't count.
+/// The sign-in lives in WebKit's store, not the view, so a closed one opens
+/// signed in again.
+const KEEP: usize = 4;
 
-/// `shown` becomes the most recent; views past KEEP are closed.
+/// `shown` becomes the most recent; past KEEP sites not kept loaded, the
+/// least recent closes.
 fn keep_recent(app: &AppHandle, shown: &str) {
     use std::sync::Mutex;
     static RECENT: Mutex<Vec<String>> = Mutex::new(Vec::new());
     let Ok(mut recent) = RECENT.lock() else { return };
-    recent.retain(|l| l != shown);
+    recent.retain(|l| l != shown && app.get_webview(l).is_some());
     recent.insert(0, shown.to_string());
-    while recent.len() > KEEP {
-        if let Some(old) = recent.pop() {
-            // Its wrapper and tracking area go too (lead_close).
-            if app.get_webview(&old).is_some() {
-                lead_close(app.clone(), old[PREFIX.len()..].to_string());
-            }
+    loop {
+        let loose: Vec<String> = recent.iter().filter(|l| !is_pinned(l)).cloned().collect();
+        if loose.len() <= KEEP {
+            break;
         }
+        let Some(old) = loose.last().cloned() else { break };
+        recent.retain(|l| *l != old);
+        close_view(app, &old);
     }
 }
 
@@ -382,6 +474,18 @@ fn openable(link: &url::Url) -> bool {
     matches!(link.scheme(), "http" | "https" | "mailto")
 }
 
+/// Google's link redirect (Gmail sends links in a message through
+/// www.google.com/url?q=…): the address it leads to, when it's one to hand
+/// to the browser.
+fn redirect_target(link: &url::Url) -> Option<url::Url> {
+    let host = link.host_str()?;
+    if !matches!(host, "www.google.com" | "google.com") || link.path() != "/url" {
+        return None;
+    }
+    let (_, to) = link.query_pairs().find(|(k, _)| k == "q" || k == "url")?;
+    url::Url::parse(&to).ok().filter(openable)
+}
+
 /// Where a site's own view may go: https pages, never the app's own pages
 /// or this Mac's (their commands are the app's, not a site's).
 fn site_may_load(link: &url::Url) -> bool {
@@ -415,13 +519,19 @@ pub fn lead_show(
     height: f64,
     radius: Option<f64>,
     round_left: Option<bool>,
+    name: Option<String>,
+    focus: Option<bool>,
 ) -> Result<(), String> {
     let target = label(&id);
     hide_all_but(&app, Some(&target));
     if let Ok(mut shown) = SHOWN_LEAD.lock() {
         *shown = Some(target.clone());
     }
+    let moved = remember(&target, &url, name);
+    mark_seen(&target);
     keep_recent(&app, &target);
+    // An older page sends no `focus`: the site takes it, as before.
+    let take_focus = focus.unwrap_or(true);
     let position = LogicalPosition::new(x.max(0.0), y.max(0.0));
     let size = LogicalSize::new(width.max(1.0), height.max(1.0));
     let corners = (radius.unwrap_or(0.0), round_left.unwrap_or(false));
@@ -430,12 +540,22 @@ pub fn lead_show(
     if let Some(view) = app.get_webview(&target) {
         place(&view, rect, corners);
         let _ = view.show();
-        revive(&view, &url);
-        focus(&view);
+        match url.parse::<url::Url>() {
+            // Its address in the list changed: the new one.
+            Ok(home) if moved && home.scheme() == "https" => {
+                let _ = view.navigate(home);
+            }
+            _ => revive(&view, &url),
+        }
+        if take_focus {
+            self::focus(&view);
+        }
         return Ok(());
     }
     let view = create_view(&app, &target, &url, rect, corners)?;
-    focus(&view);
+    if take_focus {
+        self::focus(&view);
+    }
     fit_page(&app);
     Ok(())
 }
@@ -444,9 +564,16 @@ pub fn lead_show(
 /// its notifications, unread count and sign-in are live without opening
 /// it first. Nothing when it's loaded already.
 #[tauri::command]
-pub fn lead_preload(app: AppHandle, id: String, url: String) -> Result<(), String> {
+pub fn lead_preload(app: AppHandle, id: String, url: String, name: Option<String>) -> Result<(), String> {
     let target = label(&id);
-    if app.get_webview(&target).is_some() {
+    remember(&target, &url, name);
+    preload(&app, &target, &url)
+}
+
+/// `target`'s view, made hidden at the window's size (nothing when it's
+/// there already).
+fn preload(app: &AppHandle, target: &str, url: &str) -> Result<(), String> {
+    if app.get_webview(target).is_some() {
         return Ok(());
     }
     // The window's size, so the site lays out as it will be seen.
@@ -458,10 +585,91 @@ pub fn lead_preload(app: AppHandle, id: String, url: String) -> Result<(), Strin
             Some((size.width, size.height))
         })
         .unwrap_or((1200.0, 800.0));
-    let view = create_view(&app, &target, &url, (0.0, 0.0, w.max(1.0), h.max(1.0)), (0.0, false))?;
-    let _ = view.hide();
-    fit_page(&app);
+    let view = create_view(app, target, url, (0.0, 0.0, w.max(1.0), h.max(1.0)), (0.0, false))?;
+    // Unless the page showed it meanwhile.
+    if SHOWN_LEAD.lock().ok().and_then(|s| s.clone()).as_deref() != Some(target) {
+        let _ = view.hide();
+    }
+    fit_page(app);
     Ok(())
+}
+
+/// A site as the page's list has it (lead_sync).
+#[derive(serde::Deserialize)]
+pub struct ListedSite {
+    id: String,
+    url: String,
+    name: String,
+    pinned: bool,
+}
+
+/// The studio's sites and which stay loaded ("Selalu aktif", the person's
+/// choice on this Mac), from the page: those kept loaded load in the
+/// background, one at a time (and again whenever their view is gone, see
+/// `watch`); a site whose address changed loads the new one; a site no
+/// longer in the list closes.
+#[tauri::command]
+pub fn lead_sync(app: AppHandle, sites: Vec<ListedSite>) {
+    let wanted: std::collections::HashSet<String> = sites.iter().map(|s| label(&s.id)).collect();
+    let mut gone = Vec::new();
+    let mut moved = Vec::new();
+    if let Ok(mut known) = SITES.lock() {
+        known.retain(|l, site| {
+            let keep = !site.listed || wanted.contains(l);
+            if !keep {
+                gone.push(l.clone());
+            }
+            keep
+        });
+        for listed in &sites {
+            let target = label(&listed.id);
+            let site = known.entry(target.clone()).or_insert_with(|| Site {
+                home: listed.url.clone(),
+                name: None,
+                pinned: false,
+                listed: true,
+                seen: std::time::Instant::now(),
+            });
+            if site.home != listed.url {
+                site.home = listed.url.clone();
+                moved.push((target.clone(), listed.url.clone()));
+            }
+            site.name = Some(listed.name.clone());
+            if site.pinned && !listed.pinned {
+                // Off now: it closes after IDLE unseen, from now.
+                site.seen = std::time::Instant::now();
+            }
+            site.pinned = listed.pinned;
+            site.listed = true;
+        }
+    }
+    for l in gone {
+        close_view(&app, &l);
+    }
+    for (l, url) in moved {
+        if let (Some(view), Ok(home)) = (app.get_webview(&l), url.parse::<url::Url>()) {
+            if home.scheme() == "https" {
+                let _ = view.navigate(home);
+            }
+        }
+    }
+    let load: Vec<(String, String)> = sites
+        .iter()
+        .filter(|s| s.pinned)
+        .map(|s| (label(&s.id), s.url.clone()))
+        .filter(|(l, _)| app.get_webview(l).is_none())
+        .collect();
+    if load.is_empty() {
+        return;
+    }
+    std::thread::spawn(move || {
+        for (l, url) in load {
+            // Skipped (a bad address) without stopping the rest.
+            if preload(&app, &l, &url).is_ok() {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+            }
+        }
+    });
 }
 
 /// A site's web view in the app window at `rect`: Safari's agent, the
@@ -485,10 +693,8 @@ fn create_view(
         .get_window(crate::APP)
         .ok_or_else(|| "no app window".to_string())?;
     let opener = app.clone();
+    let navigator = app.clone();
     let home = parsed.clone();
-    if let Ok(mut homes) = HOMES.lock() {
-        homes.insert(target.clone(), url.to_string());
-    }
     let view_label = target.clone();
     let page_app = app.clone();
     let builder = WebviewBuilder::new(&target, WebviewUrl::External(parsed))
@@ -525,6 +731,12 @@ fn create_view(
                 }
                 return NewWindowResponse::Allow;
             }
+            // A link out through Google's redirect (google.com/url, same
+            // site as Gmail): the browser, at the real address.
+            if let Some(out) = redirect_target(&link) {
+                let _ = opener.opener().open_url(out.to_string(), None::<&str>);
+                return NewWindowResponse::Deny;
+            }
             if same_site(&link, &home) {
                 let app = opener.clone();
                 let label = view_label.clone();
@@ -540,7 +752,15 @@ fn create_view(
             }
             NewWindowResponse::Deny
         })
-        .on_navigation(|link| site_may_load(link))
+        // The same redirect followed in the site's own view (a link without
+        // target=_blank): the browser too, never the inbox's place.
+        .on_navigation(move |link| {
+            if let Some(out) = redirect_target(link) {
+                let _ = navigator.opener().open_url(out.to_string(), None::<&str>);
+                return false;
+            }
+            site_may_load(link)
+        })
         // Camera and microphone (Discord's calls, Meet in Gmail): only for
         // the site on show, never one loaded in the background. macOS asks
         // once for the app itself (Info.plist's usage texts).
@@ -589,7 +809,7 @@ fn create_view(
                 }
                 #[cfg(target_os = "macos")]
                 if success {
-                    crate::mac_notify::show("Unduhan selesai", "Tersimpan di folder Downloads.", None, None);
+                    crate::mac_notify::show("Unduhan selesai", None, "Tersimpan di folder Downloads.", None, None);
                 }
                 #[cfg(not(target_os = "macos"))]
                 let _ = success;
@@ -1170,26 +1390,18 @@ pub async fn lead_report(
     match kind.as_str() {
         "change" => emit_state(&app, &label_).await,
         "notify" => {
-            use std::collections::HashMap;
-            use std::sync::Mutex;
-            use std::time::Instant;
-            // At most one every 1.5s per site (a burst of messages), and
-            // 20 a minute from them all.
-            static LAST: Mutex<Option<HashMap<String, Instant>>> = Mutex::new(None);
-            if let Ok(mut last) = LAST.lock() {
-                let map = last.get_or_insert_with(HashMap::new);
-                if map.get(&label_).is_some_and(|t| t.elapsed().as_millis() < 1500) {
-                    return Ok(());
-                }
-                map.insert(label_.clone(), Instant::now());
-            }
-            static MINUTE: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
-            if let Ok(mut recent) = MINUTE.lock() {
-                recent.retain(|t| t.elapsed().as_secs() < 60);
-                if recent.len() >= 20 {
-                    return Ok(());
-                }
-                recent.push(Instant::now());
+            // Only the site's own pages speak for it: not a page it linked
+            // out to, nor anything else loaded in its view.
+            let home = SITES
+                .lock()
+                .ok()
+                .and_then(|s| s.get(&label_).map(|s| s.home.clone()));
+            let from_site = match (home.and_then(|h| h.parse::<url::Url>().ok()), webview.url()) {
+                (Some(home), Ok(at)) => same_site(&at, &home),
+                _ => false,
+            };
+            if !from_site {
+                return Ok(());
             }
             // Looking at that very site in the focused app: no banner.
             let looking = app
@@ -1200,22 +1412,100 @@ pub async fn lead_report(
             if looking {
                 return Ok(());
             }
-            let id = label_.strip_prefix(PREFIX).unwrap_or(&label_).to_string();
             // Short, as a site's own banner would be (no page-long text).
             let clip = |t: String, n: usize| t.chars().take(n).collect::<String>();
-            let title = title
-                .filter(|t| !t.trim().is_empty())
-                .map(|t| clip(t, 100))
-                .unwrap_or_else(|| "Leads".into());
-            let body = body.map(|b| clip(b, 300));
-            #[cfg(target_os = "macos")]
-            crate::mac_notify::show(&title, body.as_deref().unwrap_or(""), Some(&format!("/leads/{id}")), None);
-            #[cfg(not(target_os = "macos"))]
-            let _ = (title, body, id);
+            let title = title.filter(|t| !t.trim().is_empty()).map(|t| clip(t, 100));
+            let body = body.filter(|b| !b.trim().is_empty()).map(|b| clip(b, 300));
+            burst(label_, title, body);
         }
         _ => {}
     }
     Ok(())
+}
+
+/// A site's banners as they come: the first at once; more within the gap
+/// wait and go out together as one ("3 notifikasi baru", the latest
+/// below), so a burst (a busy chat, the Mac waking up) never loses one or
+/// floods the screen. A site that keeps going waits longer between them.
+#[derive(Default)]
+struct Burst {
+    last: Option<std::time::Instant>,
+    recent: Vec<std::time::Instant>,
+    waiting: u32,
+    title: Option<String>,
+    body: Option<String>,
+    flushing: bool,
+}
+
+static BURSTS: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Burst>>> =
+    std::sync::LazyLock::new(Default::default);
+
+fn burst(label_: String, title: Option<String>, body: Option<String>) {
+    use std::time::{Duration, Instant};
+    let now = Instant::now();
+    let Ok(mut bursts) = BURSTS.lock() else { return };
+    let b = bursts.entry(label_.clone()).or_default();
+    b.recent.retain(|t| now.duration_since(*t) < Duration::from_secs(60));
+    let gap = if b.recent.len() >= 5 { Duration::from_secs(10) } else { Duration::from_millis(1500) };
+    let due = b.last.map(|t| t + gap);
+    if !b.flushing && due.is_none_or(|d| now >= d) {
+        b.last = Some(now);
+        b.recent.push(now);
+        drop(bursts);
+        banner(&label_, 1, title, body);
+        return;
+    }
+    b.waiting += 1;
+    b.title = title;
+    b.body = body;
+    if b.flushing {
+        return;
+    }
+    b.flushing = true;
+    let wait = due.map_or(gap, |d| d.saturating_duration_since(now));
+    std::thread::spawn(move || {
+        std::thread::sleep(wait);
+        let Ok(mut bursts) = BURSTS.lock() else { return };
+        let Some(b) = bursts.get_mut(&label_) else { return };
+        b.flushing = false;
+        let count = std::mem::take(&mut b.waiting);
+        if count == 0 {
+            return;
+        }
+        let now = Instant::now();
+        b.last = Some(now);
+        b.recent.push(now);
+        let (title, body) = (b.title.take(), b.body.take());
+        drop(bursts);
+        banner(&label_, count, title, body);
+    });
+}
+
+/// The banner: the site's name on top (which inbox it is), what the site
+/// said under it; clicking it opens the site in the app.
+fn banner(label_: &str, count: u32, title: Option<String>, body: Option<String>) {
+    let name = SITES
+        .lock()
+        .ok()
+        .and_then(|s| s.get(label_).and_then(|s| s.name.clone()))
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "Leads".into());
+    let id = label_.strip_prefix(PREFIX).unwrap_or(label_).to_string();
+    let (subtitle, text) = if count > 1 {
+        let latest = match (title, body) {
+            (Some(t), Some(b)) => format!("{t}: {b}"),
+            (Some(t), None) => t,
+            (None, Some(b)) => b,
+            (None, None) => String::new(),
+        };
+        (Some(format!("{count} notifikasi baru")), latest)
+    } else {
+        (title, body.unwrap_or_default())
+    };
+    #[cfg(target_os = "macos")]
+    crate::mac_notify::show(&name, subtitle.as_deref(), &text, Some(&format!("/leads/{id}")), None);
+    #[cfg(not(target_os = "macos"))]
+    let _ = (name, subtitle, text, id);
 }
 
 /// Hides every lead (the web app left its /leads page, or a dialog opened
@@ -1223,7 +1513,10 @@ pub async fn lead_report(
 #[tauri::command]
 pub fn lead_hide(app: AppHandle) {
     if let Ok(mut shown) = SHOWN_LEAD.lock() {
-        *shown = None;
+        // Unseen from now (`watch` closes it after IDLE unless kept loaded).
+        if let Some(was) = shown.take() {
+            mark_seen(&was);
+        }
     }
     // The hidden site mustn't keep the window's focus (and the page's hover).
     #[cfg(target_os = "macos")]
@@ -1238,13 +1531,18 @@ pub fn lead_hide(app: AppHandle) {
     hide_all_but(&app, None);
 }
 
-/// Closes one lead's web view (its source was removed).
+/// Closes one lead's web view (its source was removed) and forgets it.
 #[tauri::command]
 pub fn lead_close(app: AppHandle, id: String) {
-    if let Ok(mut homes) = HOMES.lock() {
-        homes.remove(&label(&id));
+    if let Ok(mut sites) = SITES.lock() {
+        sites.remove(&label(&id));
     }
-    if let Some(view) = app.get_webview(&label(&id)) {
+    close_view(&app, &label(&id));
+}
+
+/// Closes a site's web view (it's still known: one kept loaded comes back).
+fn close_view(app: &AppHandle, label_: &str) {
+    if let Some(view) = app.get_webview(label_) {
         // Its wrapper (see `place`) goes too.
         #[cfg(target_os = "macos")]
         let _ = view.with_webview(|platform| unsafe {
@@ -1274,6 +1572,10 @@ pub fn lead_close(app: AppHandle, id: String) {
 pub fn leads_reset(app: AppHandle) {
     if let Ok(mut shown) = SHOWN_LEAD.lock() {
         *shown = None;
+    }
+    // None comes back (`watch`) until the next person's list arrives.
+    if let Ok(mut sites) = SITES.lock() {
+        sites.clear();
     }
     let labels: Vec<String> = app
         .webviews()
