@@ -263,6 +263,9 @@ fn web_window<'a>(
     )
     .initialization_script(format!("window.__KRTY_APP_URL__ = {:?};", app_url()))
     .initialization_script(SHELL_SCRIPT)
+    // A click on the window while another app is in front reaches the
+    // page (a button, a row), instead of only bringing the window forward.
+    .accept_first_mouse(true)
     // Signed out (the sign-in page loads, after a sign-out or an expired
     // session): the Leads sites close and lose their sign-ins.
     .on_page_load(|view, payload| {
@@ -907,6 +910,8 @@ pub fn run() {
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             no_app_nap();
+            // Leads sites whose page died in the background come back.
+            leads::watch(app.handle().clone());
             // The app window: the whole web app.
             let main = web_window(app, APP, "/dashboard")
                 .title("Kretya Flow")

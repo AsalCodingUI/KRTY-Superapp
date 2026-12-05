@@ -191,6 +191,26 @@ pub fn settle_page(app: &AppHandle) {
 /// The site on show (its view's label), if any.
 static SHOWN_LEAD: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
+/// Each site view's home page (label → url), for `watch`.
+static HOMES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, String>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Every 30 s, a site whose page is gone (macOS ended its WebKit process
+/// under memory pressure, or it crashed) loads again, hidden or not: until
+/// then its messages and notifications stopped without a sign. Before,
+/// only opening the site brought it back.
+pub fn watch(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(30));
+        let homes = HOMES.lock().map(|h| h.clone()).unwrap_or_default();
+        for (label_, home) in homes {
+            if let Some(view) = app.get_webview(&label_) {
+                revive(&view, &home);
+            }
+        }
+    });
+}
+
 fn hide_all_but(app: &AppHandle, keep: Option<&str>) {
     for (name, view) in app.webviews() {
         if name.starts_with(PREFIX) && Some(name.as_str()) != keep {
@@ -466,10 +486,14 @@ fn create_view(
         .ok_or_else(|| "no app window".to_string())?;
     let opener = app.clone();
     let home = parsed.clone();
+    if let Ok(mut homes) = HOMES.lock() {
+        homes.insert(target.clone(), url.to_string());
+    }
     let view_label = target.clone();
     let page_app = app.clone();
     let builder = WebviewBuilder::new(&target, WebviewUrl::External(parsed))
         .user_agent(SAFARI_UA)
+        .accept_first_mouse(true)
         .initialization_script(REPORTER)
         .initialization_script(SITE_TWEAKS)
         // Loading starts / ends: the toolbar's reload ↔ stop and its bar.
@@ -1206,6 +1230,9 @@ pub fn lead_hide(app: AppHandle) {
 /// Closes one lead's web view (its source was removed).
 #[tauri::command]
 pub fn lead_close(app: AppHandle, id: String) {
+    if let Ok(mut homes) = HOMES.lock() {
+        homes.remove(&label(&id));
+    }
     if let Some(view) = app.get_webview(&label(&id)) {
         // Its wrapper (see `place`) goes too.
         #[cfg(target_os = "macos")]
