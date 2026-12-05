@@ -919,7 +919,18 @@ fn wrap_class() -> &'static objc2::runtime::AnyClass {
             focus_page();
             mark_page(false);
         }
+        // Only its site takes the mouse: with the site hidden (another page
+        // on show, or preloaded) the empty wrapper let clicks through but
+        // took every mouse move, so nothing on the page under it hovered.
+        unsafe extern "C-unwind" fn hit_test(this: *mut AnyObject, _cmd: Sel, point: objc2_foundation::NSPoint) -> *mut AnyObject {
+            let hit: *mut AnyObject = msg_send![super(&*this, class!(NSView)), hitTest: point];
+            if hit == this { std::ptr::null_mut() } else { hit }
+        }
         unsafe {
+            builder.add_method(
+                sel!(hitTest:),
+                hit_test as unsafe extern "C-unwind" fn(*mut AnyObject, Sel, objc2_foundation::NSPoint) -> *mut AnyObject,
+            );
             builder.add_method(
                 sel!(mouseEntered:),
                 entered as unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject),
