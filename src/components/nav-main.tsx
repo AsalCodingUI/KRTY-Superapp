@@ -42,7 +42,7 @@ export function NavBadge({ count }: { count?: number }) {
     <span
       key={pops}
       className={cn(
-        "bg-foreground/[0.08] text-muted-foreground blend-ink ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums group-data-[collapsible=icon]:hidden",
+        "bg-accent text-muted-foreground blend-ink ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums group-data-[collapsible=icon]:hidden",
         pops > 0 && "animate-count-pop motion-reduce:animate-none",
       )}
     >
@@ -159,7 +159,7 @@ export const NavMain = memo(function NavMain({
                         : t("navExpand", { name: item.title })
                     }
                     aria-expanded={open}
-                    className="text-muted-foreground top-1.5! right-1.5"
+                    className="text-muted-foreground top-1.5! right-1.5 [&_svg]:blend-ink"
                     onClick={() => {
                       // The current group remembers being closed; others
                       // just toggle for this visit.
@@ -179,7 +179,7 @@ export const NavMain = memo(function NavMain({
                   >
                     <ChevronRight
                       className={cn(
-                        "transition-transform",
+                        "transition-transform duration-200 ease-out motion-reduce:transition-none",
                         open && "rotate-90",
                       )}
                     />

@@ -1,5 +1,6 @@
 "use client"
 
+import { useSwitchEnter } from "@/components/switch-enter"
 import { EmptyState } from "@/components/empty-state"
 import {
   ANIMATED_ROW_LIMIT,
@@ -112,6 +113,7 @@ export function ApprovalInbox({
     !trigger && (linkedTab === "leave" || linkedTab === "attendance")
   const [open, setOpenState] = useState(false)
   const [tab, setTab] = useState<Tab>("leave")
+  const listRef = useSwitchEnter(tab)
   const setOpen = (next: boolean) => {
     setOpenState(next)
     // Closing drops the link's params, so a refresh doesn't reopen it.
@@ -316,7 +318,10 @@ export function ApprovalInbox({
             )}
           </div>
 
-          <div className="scroll-pane mx-[calc(-0.5rem-var(--sbw,0px))] flex h-[min(24rem,calc(100svh-16rem))] flex-col">
+          <div
+            ref={listRef}
+            className="scroll-pane mx-[calc(-0.5rem-var(--sbw,0px))] flex h-[min(24rem,calc(100svh-16rem))] flex-col"
+          >
             {loading ? (
               <div className="grid flex-1 place-items-center">
                 <Spinner />

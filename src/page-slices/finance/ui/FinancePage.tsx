@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/tooltip"
 import { HideMoneyProvider, useHideMoney } from "../model/hide-money"
 import { TabNavigation, TabNavigationLink } from "@/components/tab-navigation"
+import { SwitchEnter } from "@/components/switch-enter"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -247,35 +248,37 @@ function FinanceContent({ tab }: { tab: FinanceTab }) {
         ))}
       </TabNavigation>
 
-      {busy ? (
-        <div className="flex justify-center py-24">
-          <Spinner className="size-6" />
-        </div>
-      ) : invoices.error || subscriptions.error ? (
-        <EmptyState
-          icon={<RiWalletLine />}
-          title={t("loadFailed")}
-          description={t("loadFailedHint")}
-        />
-      ) : tab === "overview" ? (
-        <OverviewTab
-          invoices={invoices.data ?? []}
-          subscriptions={subscriptions.data ?? []}
-          rates={rates}
-          year={year}
-          goal={goal.data ?? null}
-          onSetGoal={() => setGoalOpen(true)}
-        />
-      ) : (
-        <SubscriptionsTab
-          key={year}
-          subscriptions={subscriptions.data ?? []}
-          rates={rates}
-          year={year}
-          onAdd={() => openSubscription(null)}
-          onEdit={openSubscription}
-        />
-      )}
+      <SwitchEnter value={tab}>
+        {busy ? (
+          <div className="flex justify-center py-24">
+            <Spinner className="size-6" />
+          </div>
+        ) : invoices.error || subscriptions.error ? (
+          <EmptyState
+            icon={<RiWalletLine />}
+            title={t("loadFailed")}
+            description={t("loadFailedHint")}
+          />
+        ) : tab === "overview" ? (
+          <OverviewTab
+            invoices={invoices.data ?? []}
+            subscriptions={subscriptions.data ?? []}
+            rates={rates}
+            year={year}
+            goal={goal.data ?? null}
+            onSetGoal={() => setGoalOpen(true)}
+          />
+        ) : (
+          <SubscriptionsTab
+            key={year}
+            subscriptions={subscriptions.data ?? []}
+            rates={rates}
+            year={year}
+            onAdd={() => openSubscription(null)}
+            onEdit={openSubscription}
+          />
+        )}
+      </SwitchEnter>
 
       {/* Mounted on first open, then kept so close animations play. */}
       {subMounted && (

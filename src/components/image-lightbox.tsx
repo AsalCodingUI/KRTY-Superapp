@@ -146,7 +146,7 @@ export function ImageLightbox({
           className="data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 z-lightbox fixed inset-0 bg-black/85 duration-200"
         />
         <DialogPrimitive.Popup
-          className="data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 z-lightbox fixed inset-0 flex items-center justify-center p-4 duration-200 outline-none sm:p-14"
+          className="data-open:animate-in data-open:fade-in-0 data-open:zoom-in-96 data-closed:animate-out data-closed:fade-out-0 z-lightbox fixed inset-0 flex items-center justify-center p-4 duration-200 outline-none sm:p-14"
           onTouchStart={(e) => {
             touch.current = e.touches[0]?.clientX ?? null
           }}

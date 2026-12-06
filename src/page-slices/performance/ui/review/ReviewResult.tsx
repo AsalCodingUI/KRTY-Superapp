@@ -1,5 +1,6 @@
 "use client"
 
+import { SwitchEnter } from "@/components/switch-enter"
 import { EmptyValue } from "@/components/empty-value"
 import { SPARKLE_D, STROKE, VIEWBOX } from "@/components/icons/custom"
 import { SegmentedControl } from "@/components/segmented-control"
@@ -29,7 +30,7 @@ const ACTIONS = [
 const BAND_DOT: Record<(typeof RATINGS)[number]["tone"], string> = {
   success: "bg-success",
   info: "bg-info",
-  neutral: "bg-foreground/45",
+  neutral: "bg-tertiary-foreground",
   warning: "bg-warning",
   destructive: "bg-destructive",
 }
@@ -176,7 +177,7 @@ export function ReviewResult({ summary }: { summary: ReviewSummary }) {
                   <dt className="text-foreground truncate text-sm">
                     {t(label)}
                   </dt>
-                  <div className="bg-foreground/8 h-1.5 overflow-hidden rounded-full">
+                  <div className="bg-accent h-1.5 overflow-hidden rounded-full">
                     {value !== null && (
                       <div
                         className="bar-grow bg-blue-9 h-full rounded-full"
@@ -214,11 +215,13 @@ export function ReviewResult({ summary }: { summary: ReviewSummary }) {
               { value: "verbatim", label: t("rvTabVerbatim") },
             ]}
           />
-          {view === "summary" ? (
-            <WrittenFeedback summary={summary} />
-          ) : (
-            <Verbatim verbatim={summary.verbatim} />
-          )}
+          <SwitchEnter value={view}>
+            {view === "summary" ? (
+              <WrittenFeedback summary={summary} />
+            ) : (
+              <Verbatim verbatim={summary.verbatim} />
+            )}
+          </SwitchEnter>
         </div>
       ) : (
         <WrittenFeedback summary={summary} />

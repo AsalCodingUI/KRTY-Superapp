@@ -725,9 +725,9 @@ function SheetBar({
   children?: React.ReactNode
 }) {
   return (
-    <div className="border-border flex shrink-0 flex-col gap-2 border-b px-6 pt-3 pb-3">
-      {/* 32px, 12px from the top: level with the list's title row. */}
-      <div className="flex h-8 items-center gap-3">
+    <div className="border-border flex shrink-0 flex-col gap-2 border-b px-6 pt-3 pb-3 lg:pt-5">
+      {/* 36px, 20px from the top: level with the list's title row. */}
+      <div className="flex h-9 items-center gap-3">
         <nav
           aria-label={crumbs[0]}
           className="text-muted-foreground text-meta flex min-w-0 flex-1 items-center gap-1.5"

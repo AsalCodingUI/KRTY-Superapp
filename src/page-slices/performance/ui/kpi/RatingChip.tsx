@@ -64,7 +64,7 @@ export function ScoreBar({
       />
       {target !== undefined && (
         <div
-          className="bg-foreground/40 absolute inset-y-0 w-px"
+          className="bg-tertiary-foreground absolute inset-y-0 w-px"
           style={{ left: `${target}%` }}
         />
       )}

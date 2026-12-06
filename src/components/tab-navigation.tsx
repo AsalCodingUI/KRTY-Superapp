@@ -22,7 +22,8 @@ function getSubtree(
 }
 
 /**
- * TabNavigation — link-based navigation styled like shadcn line tabs.
+ * TabNavigation — link-based page navigation, workspace-style: text tabs,
+ * the active one on a soft gray pill that slides between them; no line.
  * Built on the Radix NavigationMenu primitive.
  *
  * @example
@@ -39,14 +40,17 @@ const TabNavigation = React.forwardRef<
     React.ComponentPropsWithoutRef<typeof NavigationMenuPrimitive.Root>,
     "orientation" | "defaultValue" | "dir"
   > & {
-    /** No line under the tabs (tabs inside a toolbar). */
+    /** Kept for callers: the tabs have no line any more. */
     plain?: boolean
-    /** The line runs edge to edge of the page (`bleed gutter-x`). */
+    /** Kept for callers: the tabs have no line any more. */
     bleed?: boolean
   }
->(({ className, children, plain, bleed, ...props }, forwardedRef) => {
-  const nav = (
-    <div className="-mb-px overflow-x-auto pb-px [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+>(({ className, children, plain: _plain, bleed: _bleed, ...props }, forwardedRef) => {
+  return (
+    // -mx-3: the pills overhang the content edge by --bleed (12px, their
+    // own side padding), so the first label's text sits on it, level with
+    // the title and the list's text (as list rows do, list-bleed).
+    <div className="-mx-3 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <NavigationMenuPrimitive.Root
         ref={forwardedRef}
         data-slot="tab-navigation"
@@ -55,24 +59,20 @@ const TabNavigation = React.forwardRef<
       >
         <NavigationMenuPrimitive.List
           className={cn(
-            "border-border relative flex items-start justify-start gap-6 whitespace-nowrap",
-            !plain && !bleed && "border-b",
+            "relative flex items-center justify-start gap-1 whitespace-nowrap",
             className,
           )}
         >
-          {/* One underline that slides to the active tab. */}
+          {/* One pill that slides to the active tab. */}
           <SlidingIndicator
             activeSelector="[data-active]"
-            variant="underline"
-            className="bg-primary -mt-px h-0.5"
+            className="bg-muted rounded-full"
           />
           {children}
         </NavigationMenuPrimitive.List>
       </NavigationMenuPrimitive.Root>
     </div>
   )
-  if (!bleed) return nav
-  return <div className="bleed gutter-x border-border border-b">{nav}</div>
 })
 
 TabNavigation.displayName = "TabNavigation"
@@ -114,7 +114,7 @@ const TabNavigationLink = React.forwardRef<
           data-active={active ? "" : undefined}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "group focus-visible:ring-focus-ring relative flex shrink-0 items-center justify-center rounded-md outline-none select-none focus-visible:ring-2",
+            "group focus-visible:ring-focus-ring relative flex shrink-0 items-center justify-center rounded-full outline-none select-none focus-visible:ring-2",
             disabled
               ? "pointer-events-none cursor-not-allowed"
               : "cursor-pointer",
@@ -127,7 +127,7 @@ const TabNavigationLink = React.forwardRef<
           {getSubtree({ asChild, children }, (children) => (
             <span
               className={cn(
-                "text-muted-foreground relative inline-flex items-center justify-center py-1.5 whitespace-nowrap transition-colors",
+                "text-muted-foreground relative inline-flex items-center justify-center px-3 whitespace-nowrap transition-colors",
                 "group-hover:text-foreground group-data-[active]:text-foreground",
                 disabled && "text-tertiary-foreground pointer-events-none",
                 className,
@@ -143,7 +143,7 @@ const TabNavigationLink = React.forwardRef<
                     {leadingIcon}
                   </span>
                 )}
-                <span className="px-0.5 text-sm font-medium text-current">
+                <span className="text-sm font-medium text-current">
                   {children}
                   {!!count && (
                     <span className="text-tertiary-foreground ml-1.5 tabular-nums">

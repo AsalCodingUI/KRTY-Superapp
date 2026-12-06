@@ -4,6 +4,7 @@ import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import { useProjectHref } from "@/shared/hooks/useProjectHref"
 import { DatePicker } from "@/components/date-picker"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -246,7 +247,7 @@ function Section({
         >
           <ChevronRight
             className={cn(
-              "size-4 transition-transform duration-200",
+              "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
               open && "rotate-90",
             )}
           />
@@ -701,6 +702,11 @@ function Editor({
   }
 
   const preset = presetOf(schedule)
+  // A picked preset settles its terms in (switch-enter.tsx). Keyed to the
+  // pick, not the preset: editing a label or removing a term can change
+  // what presetOf reads without anyone switching.
+  const [presetPicks, setPresetPicks] = useState(0)
+  const termsRef = useSwitchEnter(presetPicks)
   const activeMethods = useMemo(
     () => methods.filter((m) => m.is_active || m.id === methodId),
     [methods, methodId],
@@ -1053,6 +1059,7 @@ function Editor({
               onChange={(p: SchedulePreset) => {
                 setSchedule(schedulePreset(p))
                 setTermsNote(null)
+                setPresetPicks((n) => n + 1)
               }}
               items={[
                 { value: "full", label: t("presetFull") },
@@ -1060,7 +1067,7 @@ function Editor({
                 { value: "milestone", label: t("presetMilestone") },
               ]}
             />
-            <div className="flex flex-col gap-2">
+            <div ref={termsRef} className="flex flex-col gap-2">
               {schedule.map((item) => (
                 <div
                   key={item.id}

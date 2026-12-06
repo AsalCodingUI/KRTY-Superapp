@@ -26,7 +26,7 @@ export function BoardCard({
     <div
       data-slot="board-card"
       className={cn(
-        "bg-card border-border group-hover/card:border-field-border rounded-nested relative flex flex-col gap-1.5 border px-3.5 py-3 text-sm transition-[border-color,box-shadow] duration-200",
+        "bg-card border-border group-hover/card:border-field-border rounded-card relative flex flex-col gap-1.5 border px-3.5 py-3 text-sm transition-[border-color,box-shadow] duration-200",
         draggable && !lifted && "group-hover/card:shadow-control",
         lifted && "shadow-popover border-transparent",
         className,

@@ -1,10 +1,11 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { TAB_ENTER, useTabSwitched } from "@/shared/hooks/useTabSwitched"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { PageHeader } from "@/components/page-header"
 import { QuarterFilter } from "@/components/quarter-filter"
 import { TabNavigation, TabNavigationLink } from "@/components/tab-navigation"
+import { TabActionsRow } from "@/components/tab-actions"
 import { useTabRoute } from "@/shared/hooks/useTabRoute"
 import { useUserProfile } from "@/shared/hooks/useUserProfile"
 import { canManageByRole } from "@/shared/lib/roles"
@@ -22,9 +23,9 @@ import { ProjectKpiSheet, projectSheetHref } from "./kpi/ProjectKpiSheet"
 function TabFallback() {
   return (
     <>
-      <div className="bleed gutter-x border-border flex gap-10 border-b py-4">
+      <div className="stat-strip my-4">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex flex-col gap-2">
+          <div key={i} className="stat-tile gap-2">
             <Skeleton className="h-4 w-24" />
             <Skeleton className="h-6 w-16" />
           </div>
@@ -80,7 +81,8 @@ export function PerformancePage() {
     defaultTab: "kpi",
     preserveQuery: true,
   })
-  const tabSwitched = useTabSwitched(activeTab)
+  // A new tab or period settles in (switch-enter.tsx).
+  const contentRef = useSwitchEnter(`${activeTab}:${period}`)
 
   const setPeriod = (value: string) => {
     const params = new URLSearchParams(searchParams.toString())
@@ -128,53 +130,57 @@ export function PerformancePage() {
         }
       />
 
-      {/* A member without a team has one page: no tabs. */}
-      {tabs.length > 1 && (
-        <TabNavigation bleed>
-          {tabs.map((item) => (
-            <TabNavigationLink
-              key={item.value}
-              active={tab === item.value}
-              onClick={() => setActiveTab(item.value)}
-              showLeadingIcon={false}
-            >
-              {item.label}
-            </TabNavigationLink>
-          ))}
-        </TabNavigation>
-      )}
-
-      {/* Each tab brings its own stats band / toolbar, then the list (no
-          bottom padding: the layout gives the page bottom). */}
-      <div
-        key={tab}
-        className={cn(
-          // A lead's own KPI is cards, not a stats band: give them room
-          // under the tabs.
-          tab === "kpi" && !isAdmin && tabs.length > 1 && "pt-4",
-          tabSwitched && TAB_ENTER,
-        )}
+      {/* A member without a team has one page: no tabs. The open tab's
+          actions sit on the tabs row's right (TabActions). */}
+      <TabActionsRow
+        tabs={
+          tabs.length > 1 && (
+            <TabNavigation bleed>
+              {tabs.map((item) => (
+                <TabNavigationLink
+                  key={item.value}
+                  active={tab === item.value}
+                  onClick={() => setActiveTab(item.value)}
+                  showLeadingIcon={false}
+                >
+                  {item.label}
+                </TabNavigationLink>
+              ))}
+            </TabNavigation>
+          )
+        }
       >
-        {tab === "kpi" &&
-          (isAdmin ? (
-            <TeamKpiList scope={period} />
-          ) : (
-            <MyKpiView
-              userId={profile.id}
-              scope={period}
-              hrefFor={(p) =>
-                projectSheetHref(
-                  pathname,
-                  { period },
-                  { id: p.projectId, name: p.name },
-                )
-              }
-            />
-          ))}
-        {tab === "360-review" && <ReviewMonitoring period={period} />}
-        {tab === "one-on-one" && <OneOnOne period={period} />}
-        {tab === "competency-library" && isAdmin && <CompetencyLibrary />}
-      </div>
+        {/* Each tab brings its own stats band / toolbar, then the list (no
+          bottom padding: the layout gives the page bottom). */}
+        <div
+          ref={contentRef}
+          className={cn(
+            // A lead's own KPI is cards, not a stats band: give them room
+            // under the tabs.
+            tab === "kpi" && !isAdmin && tabs.length > 1 && "pt-4",
+          )}
+        >
+          {tab === "kpi" &&
+            (isAdmin ? (
+              <TeamKpiList scope={period} />
+            ) : (
+              <MyKpiView
+                userId={profile.id}
+                scope={period}
+                hrefFor={(p) =>
+                  projectSheetHref(
+                    pathname,
+                    { period },
+                    { id: p.projectId, name: p.name },
+                  )
+                }
+              />
+            ))}
+          {tab === "360-review" && <ReviewMonitoring period={period} />}
+          {tab === "one-on-one" && <OneOnOne period={period} />}
+          {tab === "competency-library" && isAdmin && <CompetencyLibrary />}
+        </div>
+      </TabActionsRow>
       <ProjectKpiSheet defaultMember={profile.id} />
     </div>
   )

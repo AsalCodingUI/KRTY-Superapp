@@ -201,12 +201,12 @@ export function TaskPane({
   return (
     <>
       {/* The pane's bar (as Catatan's): where the task is, Project ›
-          title, 32px and 12px from the top, level with the list's title
+          title, 36px and 20px from the top, level with the list's title
           row; a hairline under it. */}
-      <div className="border-border flex shrink-0 items-center border-b px-6 pt-3 pb-3">
+      <div className="border-border flex shrink-0 items-center border-b px-6 pt-3 pb-3 lg:pt-5">
         <nav
           aria-label={t("sectionTasks")}
-          className="text-muted-foreground text-meta flex h-8 min-w-0 items-center gap-1.5"
+          className="text-muted-foreground text-meta flex h-9 min-w-0 items-center gap-1.5"
         >
           {project && (
             <>
@@ -522,7 +522,7 @@ function TaskBody({
       >
         <aside
           className={cn(
-            "border-border bg-muted/70 dark:bg-foreground/[0.02] flex flex-col gap-4 border-t px-4 pt-5 pb-5",
+            "border-border bg-muted flex flex-col gap-4 border-t px-4 pt-5 pb-5",
             layout === "dialog"
               ? "md:border-t-0 md:border-l md:pt-14"
               : // Level with the title beside it (32px under the bar).

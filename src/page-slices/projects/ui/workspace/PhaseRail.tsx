@@ -369,8 +369,9 @@ export function PhaseRail({
                   className={cn(
                     surfaceClassName,
                     "group/phase relative flex min-w-0 flex-col gap-3 p-3.5 transition-colors",
-                    // The picked phase: a faint grey fill, the usual border.
-                    selected ? "bg-muted" : "hover:bg-accent",
+                    // The picked phase: the same fill as the others, the
+                    // border in the accent (primary) instead.
+                    selected ? "border-primary" : "hover:bg-accent",
                   )}
                 >
                   <button

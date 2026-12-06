@@ -30,19 +30,18 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    // 12px to the content under it (callers may drop it: pb-0).
-    <div className={cn("pb-3", className)}>
-      {/* The title row, as on the list | detail pages (SplitPaneTitle):
-          32px, its top 12px from the sheet's (the sheet's own pt-3), level
-          with the sidebar panel's "Kantor". */}
-      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-3">
+    // 16px to the content under it (callers may drop it: pb-0).
+    <div data-slot="page-header" className={cn("pb-4", className)}>
+      {/* The title row: the title (18px medium), the actions on the
+          right (the main action in ink last), 36px tall. */}
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 items-center gap-3">
           {back && <BackButton back={back} />}
-          {/* 14px medium, like "Kantor" (and the list pages' titles). A
-              control as the title is a flex item, not inline text. */}
+          {/* text-page-title (18px), medium. A control as the title
+              is a flex item, not inline text. */}
           <h1
             className={cn(
-              "text-foreground min-w-0 text-sm font-medium",
+              "text-heading text-page-title min-w-0 font-medium",
               typeof title === "string" || typeof title === "number"
                 ? "truncate"
                 : "flex items-center",

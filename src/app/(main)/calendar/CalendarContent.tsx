@@ -209,17 +209,17 @@ function CalendarContent({
           "flex min-h-[520px] flex-col gap-4 pt-3 lg:gap-0 lg:pt-0",
         )}
       >
-        {/* The bar: 44px (the tabs' height) 6px from the top, so its
-            controls centre on the sidebar panel's "Kantor"; the active
-            tab's underline sits on the hairline under it. */}
-        <div className="border-border lg:gutter-x flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-x-6 lg:border-b lg:pt-1.5">
-          {header && <div className="shrink-0 lg:self-end">{header}</div>}
+        {/* The bar: its controls on a 36px row 20px from the top, where
+            every page's title row is (PageHeader), then the hairline over
+            the grid. */}
+        <div className="border-border lg:gutter-x flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-x-6 lg:border-b lg:pt-5 lg:pb-3">
+          {header && <div className="shrink-0">{header}</div>}
           {/* The pages (tabs) apart from the view switch beside them, the
               toolbar's own divider. */}
           {header && (
             <div aria-hidden className="bg-border h-4 w-px max-lg:hidden" />
           )}
-          <div className="min-w-0 flex-1 lg:py-1.5">
+          <div className="min-w-0 flex-1">
             <CalendarToolbar
               onAddEvent={() => setDialogOpen(true)}
               showAddEvent={canAdd}

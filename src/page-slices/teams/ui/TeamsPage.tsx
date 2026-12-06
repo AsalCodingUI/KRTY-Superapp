@@ -161,7 +161,7 @@ export function TeamsPage({
         items={stats.map((item) => ({ key: String(item.label), ...item }))}
       />
 
-      <div className="pt-4 pb-3">
+      <div className="mb-4">
         <InputGroup className="w-full sm:w-[260px]">
           <InputGroupAddon>
             <RiSearchLine />

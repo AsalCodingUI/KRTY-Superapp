@@ -3,9 +3,9 @@
 import { useWorkspaceNav } from "@/components/workspace-nav"
 import { matchProjectPath } from "@/shared/config/project-sections"
 import { m } from "motion/react"
-import { DURATION, EASE_OUT } from "@/shared/lib/motion"
+import { DURATION, EASE_OUT, EASE_OUT_CSS, webkitStill } from "@/shared/lib/motion"
 import { usePathname } from "next/navigation"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 /** Left → right: Kantor, Project, then inside a project. */
 const RANK: Record<string, number> = { personal: 0, project: 1 }
@@ -17,7 +17,8 @@ const rankOf = (key: string) =>
  * into / out of a project, the same way as the sidebar's menu: forward
  * (Kantor → Project → a project) from the right, back from the left. While
  * the next page loads, the current one dims and blurs so the click shows
- * at once. Moving between pages of one workspace isn't animated.
+ * at once. Between pages of one workspace the new page settles in instead
+ * (a 4px rise and fade, 200ms), without remounting anything.
  */
 export function WorkspaceTransition({
   children,
@@ -34,6 +35,31 @@ export function WorkspaceTransition({
   if (moved.key !== key)
     setMoved({ key, dir: rankOf(key) >= rankOf(moved.key) ? 1 : -1 })
   const dir = moved.dir
+
+  // A page change inside the workspace: the content settles in. Web
+  // Animations on an inner box, no fill, so nothing is left behind (a
+  // leftover transform would trap fixed and sticky children).
+  const settle = useRef<HTMLDivElement>(null)
+  const last = useRef({ key, pathname })
+  useEffect(() => {
+    const prev = last.current
+    last.current = { key, pathname }
+    if (prev.key !== key || prev.pathname === pathname) return
+    const el = settle.current
+    if (
+      !el?.animate ||
+      webkitStill() ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return
+    el.animate(
+      [
+        { opacity: 0, transform: "translateY(4px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: DURATION.base * 1000, easing: EASE_OUT_CSS },
+    )
+  }, [key, pathname])
 
   return (
     <m.div
@@ -52,7 +78,9 @@ export function WorkspaceTransition({
       transition={{ duration: DURATION.slow, ease: EASE_OUT }}
       className="flex flex-1 flex-col gap-4"
     >
-      {children}
+      <div ref={settle} className="flex flex-1 flex-col gap-4">
+        {children}
+      </div>
     </m.div>
   )
 }

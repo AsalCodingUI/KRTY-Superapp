@@ -4,6 +4,7 @@ import { useAppInfo } from "@/shared/hooks/useMacApp"
 import { AppIcon } from "@/components/app-icon"
 import { EmptyState } from "@/components/empty-state"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -554,7 +555,7 @@ function Shell({
           WebkitBackdropFilter: `blur(${surface.blur}px) saturate(1.6)`,
         }}
         className={cn(
-          "text-popover-foreground shadow-dialog flex flex-col overflow-hidden rounded-dialog border border-white/8",
+          "text-popover-foreground shadow-dialog rounded-dialog flex flex-col overflow-hidden border border-white/8",
           className,
         )}
       >
@@ -608,7 +609,7 @@ function StatusDot({ data }: { data: Data }) {
       className={cn(
         "size-2 shrink-0 rounded-full",
         !data.log
-          ? "bg-foreground/30"
+          ? "bg-tertiary-foreground"
           : data.onBreak
             ? "bg-warning"
             : data.working
@@ -1138,6 +1139,8 @@ function TabContent({
 
 export function LayoutTabs({ data, on }: { data: Data; on: On }) {
   const { tabs, active, setTab } = useTabs(data, on)
+  // The tab's list settles in on switch (switch-enter.tsx).
+  const listRef = useSwitchEnter(active)
   return (
     <Shell>
       <Header data={data} />
@@ -1157,7 +1160,10 @@ export function LayoutTabs({ data, on }: { data: Data; on: On }) {
           />
         </div>
       )}
-      <div className="max-h-[360px] overflow-y-auto px-2 py-1 [scrollbar-width:none]">
+      <div
+        ref={listRef}
+        className="max-h-[360px] overflow-y-auto px-2 py-1 [scrollbar-width:none]"
+      >
         <TabContent data={data} on={on} active={active} />
       </div>
       <Footer data={data} on={on} />
@@ -1531,9 +1537,7 @@ function SettingsPanel({ data }: { data: Data }) {
     <div className="flex flex-col gap-1 pb-2">
       <div className="rounded-row flex items-center gap-3 px-2 py-2">
         <Avatar>
-          <AvatarFallback>
-            {initials(data.person.full_name)}
-          </AvatarFallback>
+          <AvatarFallback>{initials(data.person.full_name)}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">

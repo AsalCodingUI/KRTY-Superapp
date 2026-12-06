@@ -6,8 +6,8 @@ export default function PoliciesLoading() {
   return (
     <div className="flex flex-col">
       {/* Same rhythm as the page: title row, then content. */}
-      <div className="flex items-center justify-between pt-6 pb-4">
-        <Skeleton className="h-8 w-48" />
+      <div className="flex items-center justify-between min-h-9 pb-4">
+        <Skeleton className="h-6 w-48" />
         <Skeleton className="rounded-control h-8 w-32" />
       </div>
 

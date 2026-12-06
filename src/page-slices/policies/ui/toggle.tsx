@@ -112,7 +112,7 @@ function ToggleView({ node, editor, getPos }: NodeViewProps) {
       >
         <ChevronRight
           className={cn(
-            "size-4 transition-transform duration-150",
+            "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
             open && "rotate-90",
           )}
         />

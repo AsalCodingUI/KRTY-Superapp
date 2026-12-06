@@ -246,7 +246,7 @@ export function EmployeeLeavePage({
         />
 
         {/* Balances (one shared rule, see shared/lib/leave) */}
-        <dl className="stat-strip bleed gutter-x border-border border-b py-4 max-sm:grid max-sm:grid-cols-3 max-sm:gap-x-3">
+        <dl className="stat-strip my-4 max-sm:grid-cols-3">
           <div className="stat-tile">
             <dt className="text-muted-foreground max-sm:text-meta flex items-center gap-2 text-sm max-sm:min-h-[2lh] max-sm:items-start">
               {t("statAnnualRemaining")}
@@ -320,7 +320,7 @@ export function EmployeeLeavePage({
         {/* Today: time, then auto clock-out and the one primary action */}
         <div
           ref={todayRef}
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pt-4 pb-3"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4"
         >
           <p className="flex items-baseline gap-2">
             <span className="text-foreground tabular-nums">

@@ -39,7 +39,7 @@ export function MeetingButton({ meetingUrl, className }: MeetingButtonProps) {
         </Button>
         <button
           onClick={handleCopy}
-          className="hover:bg-muted bg-foreground/[0.03] rounded-lg p-2 transition-colors"
+          className="hover:bg-accent bg-muted rounded-lg p-2 transition-colors"
           title={t("meetingCopyLink")}
         >
           <RiFileCopyLine className="text-foreground h-4 w-4" />

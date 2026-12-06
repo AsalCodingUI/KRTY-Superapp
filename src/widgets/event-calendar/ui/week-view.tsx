@@ -124,7 +124,7 @@ export const WeekView = memo(function WeekView({
                 {...slotProps(day, "day")}
                 className={cx(
                   "flex min-w-0 flex-1 items-center gap-1.5 border-r border-dashed px-2.5 py-2 last:border-r-0",
-                  isToday && "bg-foreground/[0.025]",
+                  isToday && "bg-muted",
                 )}
               >
                 <span className="text-muted-foreground">
@@ -161,7 +161,7 @@ export const WeekView = memo(function WeekView({
                 {...slotProps(day, "all-day")}
                 className={cx(
                   "flex min-h-14 min-w-0 flex-1 flex-col gap-0.5 border-r border-dashed px-1.5 py-1.5 last:border-r-0",
-                  isToday && "bg-foreground/[0.025]",
+                  isToday && "bg-muted",
                 )}
               >
                 {items.slice(0, ALL_DAY_LIMIT).map((event) => (
@@ -231,7 +231,7 @@ export const WeekView = memo(function WeekView({
               key={day.toISOString()}
               className={cx(
                 "relative min-w-0 flex-1 border-r border-dashed last:border-r-0",
-                isToday && "bg-foreground/[0.025]",
+                isToday && "bg-muted",
               )}
             >
               {HOURS.map((hour) => {
@@ -243,7 +243,7 @@ export const WeekView = memo(function WeekView({
                     id={slotId(day, hour)}
                     className={cx(
                       "h-[var(--h)] border-b border-solid transition-colors",
-                      canEdit && "hover:bg-foreground/[0.03] cursor-pointer",
+                      canEdit && "hover:bg-muted cursor-pointer",
                     )}
                     style={{ "--h": `${hourHeight}px` } as React.CSSProperties}
                   >

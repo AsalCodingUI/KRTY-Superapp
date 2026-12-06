@@ -185,7 +185,7 @@ const Column = memo(function Column({
       className={cn(
         // Border sits inside the box so the scroll container never clips it.
         "nest-rounded-popover nest-p-2 flex min-h-64 min-w-60 flex-1 flex-col gap-2 border border-dashed border-transparent transition-colors",
-        isOver && "border-field-border bg-foreground/[0.02]",
+        isOver && "border-field-border bg-muted",
       )}
     >
       <header className="flex items-center gap-2 px-1.5 pt-0.5 pb-1 text-sm">

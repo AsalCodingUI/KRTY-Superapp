@@ -258,7 +258,7 @@ export function FeedbackTab() {
               </span>
               <span className="flex items-center gap-2 text-sm">
                 Approval
-                <span className="bg-foreground/[0.08] text-foreground/70 flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
+                <span className="bg-accent text-muted-foreground flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
                   12
                 </span>
               </span>

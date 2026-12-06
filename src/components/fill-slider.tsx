@@ -52,6 +52,10 @@ export function FillSlider({
       aria-valuenow={value}
       aria-valuetext={format(value)}
       onPointerDown={(e) => {
+        // No text selection while dragging (WebKit starts one on the page
+        // around it even with select-none); focus by hand instead.
+        e.preventDefault()
+        e.currentTarget.focus({ preventScroll: true })
         e.currentTarget.setPointerCapture(e.pointerId)
         pick(e.clientX)
       }}
@@ -75,7 +79,7 @@ export function FillSlider({
         onChange(clamp(next[e.key]))
       }}
       className={cn(
-        "group/fill focus-visible:ring-ring bg-foreground/[0.05] relative flex h-10 cursor-ew-resize touch-none items-center overflow-hidden text-sm outline-none select-none focus-visible:ring-2 dark:bg-white/[0.06]",
+        "group/fill focus-visible:ring-ring bg-muted relative flex h-10 cursor-ew-resize touch-none items-center overflow-hidden text-sm outline-none select-none focus-visible:ring-2 dark:bg-white/[0.06]",
         radiusClassName,
         className,
       )}
@@ -83,7 +87,7 @@ export function FillSlider({
       {/* Filled part, with the edge bar inside its right end. */}
       <div
         aria-hidden
-        className="bg-foreground/[0.09] absolute inset-y-0 left-0 rounded-[inherit] dark:bg-white/[0.12]"
+        className="bg-accent absolute inset-y-0 left-0 rounded-[inherit]"
         style={{ width: `max(${percent}%, 1.25rem)` }}
       >
         <span className="bg-foreground/70 absolute top-1/2 right-2.5 h-5 w-[3px] -translate-y-1/2 rounded-full transition-[height] group-active/fill:h-6 dark:bg-white/90" />

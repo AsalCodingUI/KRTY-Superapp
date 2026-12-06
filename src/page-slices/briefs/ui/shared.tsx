@@ -77,7 +77,7 @@ export function BriefStatusDot({ status }: { status: BriefStatus }) {
       aria-hidden
       className={cn(
         "size-2 shrink-0 rounded-full",
-        status === "draft" && "bg-muted-foreground/50",
+        status === "draft" && "bg-tertiary-foreground",
         status === "sent" && "bg-primary",
         status === "in_progress" && "bg-warning",
         status === "submitted" && "bg-success",

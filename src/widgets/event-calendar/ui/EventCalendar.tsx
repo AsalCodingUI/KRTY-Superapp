@@ -1,5 +1,6 @@
 "use client"
 
+import { useSwitchEnter } from "@/components/switch-enter"
 import dynamic from "next/dynamic"
 import { useMemo, useState } from "react"
 import { useCalendarContext } from "./calendar-context"
@@ -89,6 +90,7 @@ function CalendarContent({
   onViewChange?: (view: ViewMode) => void
 }) {
   const { viewMode, currentDate, setViewMode } = useCalendarContext()
+  const viewRef = useSwitchEnter(viewMode)
   const { isEventVisible } = useEventVisibility()
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -190,7 +192,8 @@ function CalendarContent({
 
   return (
     <CalendarMenuProvider value={menu.api}>
-      <div className="relative min-h-0 flex-1 overflow-hidden">
+      {/* Switching views settles the new one in (switch-enter.tsx). */}
+      <div ref={viewRef} className="relative min-h-0 flex-1 overflow-hidden">
         {viewMode === "month" && (
           <div className="h-full overflow-auto">
             <MonthView

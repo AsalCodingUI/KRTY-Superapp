@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { ViewToggle, useViewMode } from "@/components/view-toggle"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { cn } from "@/lib/utils"
 import { useDateLocale, useT } from "@/shared/i18n/client"
 import { RiCheckboxCircleLine, RiMessage3Line } from "@/shared/ui/lucide-icons"
@@ -97,6 +98,9 @@ export function MyTasksPage() {
   const isMobile = useIsMobile()
   const board = view !== "list" && !isMobile
   const [filter, setFilter] = useState<Filter>("todo")
+  // Board ↔ list and the filter settle in (switch-enter.tsx).
+  const viewRef = useSwitchEnter(board)
+  const filterRef = useSwitchEnter(filter)
   const [projectFilter, setProjectFilter] = useState<string>(ALL)
   const [openId, setOpenId] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -383,7 +387,7 @@ export function MyTasksPage() {
 
   if (board)
     return (
-      <div className="flex flex-col">
+      <div ref={viewRef} className="flex flex-col">
         <PageHeader
           title={t("myTasksTitle")}
           actions={
@@ -396,7 +400,7 @@ export function MyTasksPage() {
           }
         />
         {isLoading ? (
-          <div className="flex justify-center py-12">
+          <div className="flex justify-center py-16">
             <Spinner className="size-6" />
           </div>
         ) : empty ? (
@@ -406,7 +410,7 @@ export function MyTasksPage() {
             description={t("myTasksEmptyDesc")}
           />
         ) : (
-          <div className="border-border border-t">
+          <div>
             <TaskBoard
               tasks={scoped}
               subsOf={subsOf}
@@ -435,7 +439,7 @@ export function MyTasksPage() {
     visible.find((task) => task.id === selectedId) ?? visible[0] ?? null
 
   return (
-    <SplitPane>
+    <SplitPane ref={viewRef}>
       <SplitPaneList className="lg:w-96">
         <SplitPaneHead>
           <SplitPaneTitle
@@ -459,9 +463,9 @@ export function MyTasksPage() {
             </div>
           )}
         </SplitPaneHead>
-        <SplitPaneScroll>
+        <SplitPaneScroll ref={filterRef}>
           {isLoading ? (
-            <div className="flex justify-center py-12">
+            <div className="flex justify-center py-16">
               <Spinner className="size-6" />
             </div>
           ) : empty ? (

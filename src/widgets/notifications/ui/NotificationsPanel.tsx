@@ -10,6 +10,7 @@ import { registerUndo, UndoStale } from "@/shared/undo"
 import { canManageByRole } from "@/shared/lib/roles"
 import { EmptyState } from "@/components/empty-state"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { HoverHighlight } from "@/components/sliding-indicator"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -25,6 +26,7 @@ import {
 import { format, formatDistanceToNowStrict } from "date-fns"
 import Link from "next/link"
 import {
+  useCallback,
   useLayoutEffect,
   useMemo,
   useState,
@@ -171,6 +173,15 @@ export default function NotificationsPanel({
   // The sheet mounts its content after this renders: hold the element in
   // state so the menu target registers once it's there.
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null)
+  // Unread ↔ all settles the list in (switch-enter.tsx).
+  const tabRef = useSwitchEnter(activeTab)
+  const listRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      tabRef.current = el
+      setListEl(el)
+    },
+    [tabRef],
+  )
 
   const tu = useT("undo")
 
@@ -337,7 +348,7 @@ export default function NotificationsPanel({
       className={cn(
         "w-full gap-0 sm:max-w-md",
         isMobile &&
-          "h-[85dvh] rounded-t-dialog border-t-0 pb-[env(safe-area-inset-bottom)]",
+          "rounded-t-dialog h-[85dvh] border-t-0 pb-[env(safe-area-inset-bottom)]",
       )}
     >
       <SheetHeader>
@@ -384,7 +395,7 @@ export default function NotificationsPanel({
         />
       </div>
 
-      <div ref={setListEl} className="scroll-pane min-h-0 flex-1 px-2 pb-2">
+      <div ref={listRef} className="scroll-pane min-h-0 flex-1 px-2 pb-2">
         {loading && notifications.length === 0 ? (
           <div className="flex h-full items-center justify-center p-4">
             <Spinner className="size-5" />

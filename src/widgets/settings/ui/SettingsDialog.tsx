@@ -21,6 +21,7 @@ import { useDesktopShell } from "@/components/desktop-shell"
 import { FillSlider } from "@/components/fill-slider"
 import { useMacDownload } from "@/components/mac-download"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
@@ -103,6 +104,8 @@ export function SettingsDialog({
   const tabs = TABS.filter((x) => x.value !== "integrations" || stakeholder)
   // A link to a tab this person doesn't have opens Umum.
   if (!tabs.some((x) => x.value === tab)) tab = "general"
+  // The tab's page settles in on switch (switch-enter.tsx).
+  const paneRef = useSwitchEnter(tab)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -111,7 +114,9 @@ export function SettingsDialog({
         className="flex h-[min(40rem,90svh)] w-full flex-col overflow-hidden p-0 sm:max-w-3xl sm:flex-row"
       >
         <nav className="border-border flex shrink-0 flex-col gap-1 border-b p-3 sm:w-52 sm:border-r sm:border-b-0 sm:p-4">
-          <DialogTitle className="px-2 pt-1 pb-3 text-sm font-medium max-sm:hidden">
+          {/* Level with the tab's title on the right: both 15px/22px, 20px
+              from the dialog's top (nav p-4 + pt-1; pane pt-5). */}
+          <DialogTitle className="text-heading text-title px-2 pt-1 pb-3 font-medium max-sm:hidden">
             {t("title")}
           </DialogTitle>
           <div className="flex gap-1 sm:flex-col">
@@ -124,8 +129,8 @@ export function SettingsDialog({
                 className={cn(
                   "rounded-row flex h-9 items-center gap-2.5 px-2.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&_svg]:size-4",
                   tab === value
-                    ? "bg-foreground/[0.07] text-foreground font-medium"
-                    : "text-muted-foreground hover:text-foreground hover:bg-foreground/[0.04]",
+                    ? "bg-accent text-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted",
                 )}
               >
                 <Icon aria-hidden />
@@ -139,12 +144,12 @@ export function SettingsDialog({
             variant="ghost"
             size="icon-sm"
             aria-label={t("close")}
-            className="text-muted-foreground absolute top-3 right-3"
+            className="text-muted-foreground absolute top-4 right-4"
             onClick={onClose}
           >
             <X />
           </Button>
-          <div className="pane-px-6 sm:pane-px-8 pt-7 pb-8">
+          <div ref={paneRef} className="pane-px-6 sm:pane-px-8 pt-5 pb-8">
             <h2 className="text-heading text-title mb-4 font-medium">
               {t(tab)}
             </h2>

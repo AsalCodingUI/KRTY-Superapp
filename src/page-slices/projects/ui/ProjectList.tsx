@@ -261,7 +261,7 @@ function StatusGroup({
       ref={setNodeRef}
       className={cn(
         "rounded-row mt-0.5 outline outline-1 -outline-offset-1 outline-transparent transition-[outline-color,background-color] first:mt-0",
-        isOver && "bg-foreground/[0.02] outline-foreground/20",
+        isOver && "bg-muted outline-field-border-hover",
       )}
     >
       {children}

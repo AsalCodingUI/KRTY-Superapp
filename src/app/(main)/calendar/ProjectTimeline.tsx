@@ -259,7 +259,7 @@ export function ProjectTimeline({
               className={cx(
                 "shrink-0",
                 (day.getDay() === 0 || day.getDay() === 6) &&
-                  "bg-foreground/[0.025]",
+                  "bg-muted",
               )}
               style={{ width: dayWidth }}
             />
@@ -360,7 +360,7 @@ export function ProjectTimeline({
                       >
                         <RiArrowRightSLine
                           className={cx(
-                            "size-4 transition-transform",
+                            "size-4 transition-transform duration-200 ease-out motion-reduce:transition-none",
                             open && "rotate-90",
                           )}
                         />

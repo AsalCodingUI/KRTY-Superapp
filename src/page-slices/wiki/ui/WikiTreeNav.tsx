@@ -83,7 +83,7 @@ function Toggle({
   const label = isOpen ? t("navCollapse", { name }) : t("navExpand", { name })
   const icon = (
     <ChevronRight
-      className={cn("transition-transform", isOpen && "rotate-90")}
+      className={cn("transition-transform duration-200 ease-out motion-reduce:transition-none", isOpen && "rotate-90")}
     />
   )
   if (!sub)

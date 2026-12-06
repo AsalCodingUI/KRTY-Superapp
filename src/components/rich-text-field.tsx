@@ -129,7 +129,7 @@ function Formatted({ value }: { value: string }) {
               <li key={j} className="flex gap-2">
                 <span
                   aria-hidden
-                  className="bg-foreground/40 mt-[0.6em] size-1 shrink-0 rounded-full"
+                  className="bg-tertiary-foreground mt-[0.6em] size-1 shrink-0 rounded-full"
                 />
                 <span className="min-w-0 break-words">
                   <Inline text={item} />

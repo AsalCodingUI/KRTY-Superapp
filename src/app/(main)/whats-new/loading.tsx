@@ -6,8 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 export default function WhatsNewLoading() {
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between pt-6 pb-4">
-        <Skeleton className="h-8 w-40" />
+      <div className="flex items-center justify-between min-h-9 pb-4">
+        <Skeleton className="h-6 w-40" />
         <Skeleton className="rounded-control h-8 w-32 sm:w-64" />
       </div>
       <div className="flex flex-col gap-2">

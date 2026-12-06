@@ -16,4 +16,7 @@ export const TEXT_KEY = "text-size"
 export const DARK_CHROME_KEY = "dark-chrome"
 export const DISPLAY_EVENT = "display-prefs"
 
-export const DISPLAY_SCRIPT = `try{var r=document.documentElement,z=localStorage.getItem("${TEXT_KEY}"),m=${JSON.stringify(FONT_PX)};if(m[z]&&z!=="regular")r.style.fontSize=m[z]+"px";if(localStorage.getItem("${DARK_CHROME_KEY}")==="1")r.setAttribute("data-dark-chrome","")}catch(e){}`
+/** The dark sidebar shows only while the panel is open (md up): folded,
+ *  the chrome turns the page's white like the light one (ShellTopRow
+ *  keeps the attribute in step after load). */
+export const DISPLAY_SCRIPT = `try{var r=document.documentElement,z=localStorage.getItem("${TEXT_KEY}"),m=${JSON.stringify(FONT_PX)};if(m[z]&&z!=="regular")r.style.fontSize=m[z]+"px";if(localStorage.getItem("${DARK_CHROME_KEY}")==="1"&&!(matchMedia("(min-width:768px)").matches&&/(?:^|; )sidebar_state=false/.test(document.cookie)))r.setAttribute("data-dark-chrome","")}catch(e){}`

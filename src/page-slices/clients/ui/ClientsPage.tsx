@@ -48,6 +48,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { useViewMode, ViewToggle } from "@/components/view-toggle"
+import { SwitchEnter } from "@/components/switch-enter"
 import { rupiah } from "@/entities/finance/lib/money"
 import { useFxRates } from "@/entities/finance/model/useFxRates"
 import { useUserProfile } from "@/shared/hooks/useUserProfile"
@@ -343,7 +344,7 @@ export function ClientsPage() {
         />
       </InputGroup>
 
-      <div>
+      <SwitchEnter value={`${tab}:${view}`}>
         {isLoading ? (
           <div className="flex justify-center py-16">
             <Spinner className="size-6" />
@@ -402,7 +403,7 @@ export function ClientsPage() {
             )}
           </GroupedList>
         )}
-      </div>
+      </SwitchEnter>
 
       {open && (
         <ClientDialog

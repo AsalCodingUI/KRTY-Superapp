@@ -69,9 +69,9 @@ export const DOC_PROSE = cn(
   // tint drawn in the text colour at low opacity, so they show on any
   // surface (page, card, muted panel) in both themes.
   "[&_table]:my-4 [&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:text-sm",
-  "[&_table]:border-foreground/12 [&_table]:rounded-lg [&_table]:border",
-  "[&_td]:border-foreground/10 [&_th]:border-foreground/10 [&_td]:border-r [&_td]:border-b [&_th]:border-r [&_th]:border-b [&_tr>*:last-child]:border-r-0 [&_tr:last-child>*]:border-b-0",
-  "[&_th]:bg-foreground/[0.04] [&_th]:text-muted-foreground [&_th]:text-meta [&_th]:h-10 [&_th]:px-3 [&_th]:text-left [&_th]:font-medium",
+  "[&_table]:border-border [&_table]:rounded-lg [&_table]:border",
+  "[&_td]:border-border [&_th]:border-border [&_td]:border-r [&_td]:border-b [&_th]:border-r [&_th]:border-b [&_tr>*:last-child]:border-r-0 [&_tr:last-child>*]:border-b-0",
+  "[&_th]:bg-muted [&_th]:text-muted-foreground [&_th]:text-meta [&_th]:h-10 [&_th]:px-3 [&_th]:text-left [&_th]:font-medium",
   "[&_tr:first-child>*:first-child]:rounded-tl-[7px] [&_tr:first-child>*:last-child]:rounded-tr-[7px] [&_tr:last-child>*:first-child]:rounded-bl-[7px] [&_tr:last-child>*:last-child]:rounded-br-[7px]",
   "[&_td]:h-11 [&_td]:px-3 [&_td]:py-2 [&_td]:align-middle [&_td_p]:my-0 [&_th_p]:my-0",
   "[&_.selectedCell]:bg-primary/10",

@@ -1,5 +1,7 @@
 "use client"
 
+import { useMacChrome } from "@/components/desktop-shell"
+import { useSidebar } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
 import { useT } from "@/shared/i18n/client"
 import { RiCloseLine } from "@/shared/ui/lucide-icons"
@@ -61,6 +63,8 @@ export function AppBanner({
  */
 export function AppBannerStack({ children }: { children: React.ReactNode }) {
   const ref = React.useRef<HTMLDivElement>(null)
+  const mac = useMacChrome()
+  const { state } = useSidebar()
 
   React.useEffect(() => {
     const el = ref.current
@@ -80,9 +84,17 @@ export function AppBannerStack({ children }: { children: React.ReactNode }) {
   return (
     <div
       ref={ref}
-      // Phones: inset from the window like the sheet; from md flush with
-      // the sheet's edges (the column has none of its own).
-      className="flex w-full shrink-0 flex-col gap-1.5 px-2 pb-2 empty:hidden md:px-0"
+      // Phones: inset from the window like the sheet. From md the column
+      // meets the window's top and right edges, so the banner keeps 4px
+      // off the top and 6px off the right: one banner fills the 44px
+      // traffic-light row beside the sidebar's top row. Panel folded in
+      // the Mac app: the column starts at the rail (52px), under the
+      // traffic lights, so the banner starts at the toggle's x (88px)
+      // like the row below it (site-header.tsx).
+      className={cn(
+        "flex w-full shrink-0 flex-col gap-1.5 px-2 pb-2 empty:hidden md:py-1 md:pr-1.5 md:pl-0",
+        mac && state === "collapsed" && "md:pl-9",
+      )}
     >
       {children}
     </div>

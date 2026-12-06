@@ -1097,8 +1097,8 @@ function AttendanceOverviewPanel({
         }
       />
 
-      <div className="bleed gutter-x border-border border-b">
-        <div className="pb-3 xl:hidden">
+      <div>
+        <div className="xl:hidden">
           {isClient ? (
             <Select
               value={activeTab}
@@ -1116,7 +1116,7 @@ function AttendanceOverviewPanel({
               </SelectContent>
             </Select>
           ) : (
-            <div className="bg-foreground/[0.03] h-9 w-full rounded-md" />
+            <div className="bg-muted h-9 w-full rounded-md" />
           )}
         </div>
         <div className="hidden xl:block">
@@ -1146,7 +1146,7 @@ function AttendanceOverviewPanel({
         </div>
       </div>
 
-      {/* Full-bleed band between the tabs and the list. */}
+      {/* The stats card between the tabs and the list. */}
       <StatStrip
         items={stats.map((item) => ({ key: String(item.label), ...item }))}
       />

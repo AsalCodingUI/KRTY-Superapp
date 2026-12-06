@@ -83,7 +83,7 @@ export function PortalLibrary({
           placement="inner"
         />
       ) : (
-        <div className="gap-section flex flex-col pt-2">
+        <div className="gap-section flex flex-col">
           {!folder && folders.length > 0 && (
             <Section title={t("libFolders")}>
               <div className="grid grid-cols-1 gap-2 pb-1 sm:grid-cols-2 lg:grid-cols-3">

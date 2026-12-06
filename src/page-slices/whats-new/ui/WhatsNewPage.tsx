@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { useViewMode, ViewToggle } from "@/components/view-toggle"
+import { SwitchEnter } from "@/components/switch-enter"
 import { cn } from "@/lib/utils"
 import { ContextTarget, copyText, type CtxItem } from "@/shared/context-menu"
 import { searchText } from "../model/sections"
@@ -294,7 +295,10 @@ export function WhatsNewPage() {
             }
           />
         ) : (
-          <div className="gap-section flex flex-col">
+          <SwitchEnter
+            value={`${kind}:${view}`}
+            className="gap-section flex flex-col"
+          >
             {groups.map(({ key, isDay, title, count, items }) => {
               return (
                 <section key={key} className="flex flex-col">
@@ -336,7 +340,7 @@ export function WhatsNewPage() {
                 </section>
               )
             })}
-          </div>
+          </SwitchEnter>
         )}
       </div>
       {admin.elements}
@@ -368,7 +372,7 @@ function KindChip({
       className={cn(
         "text-meta inline-flex h-8 shrink-0 items-center rounded-full px-3 whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
         active
-          ? "bg-foreground/[0.08] text-foreground font-medium"
+          ? "bg-accent text-foreground font-medium"
           : "text-muted-foreground hover:text-foreground",
       )}
     >

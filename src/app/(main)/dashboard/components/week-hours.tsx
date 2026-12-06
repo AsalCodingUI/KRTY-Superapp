@@ -75,7 +75,7 @@ export function WeekHours({ logs, now }: { logs: AttendanceLog[]; now: Date }) {
                 </span>
                 <div className="flex h-10 items-end">
                   {day.future ? (
-                    <span className="bg-foreground/15 size-1.5 rounded-full" />
+                    <span className="bg-input size-1.5 rounded-full" />
                   ) : (
                     <div className="bg-muted relative h-full w-1.5 overflow-hidden rounded-full">
                       {day.ms > 0 && (

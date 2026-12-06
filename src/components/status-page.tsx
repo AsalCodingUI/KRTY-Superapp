@@ -46,7 +46,7 @@ export function StatusPage({
             <h1 className={screenTitleClass}>{title}</h1>
             <p className={screenTextClass}>{description}</p>
             {detail && (
-              <code className="bg-foreground/[0.06] text-muted-foreground max-w-full truncate rounded-md px-2 py-1 font-mono text-xs">
+              <code className="bg-accent text-muted-foreground max-w-full truncate rounded-md px-2 py-1 font-mono text-xs">
                 {detail}
               </code>
             )}

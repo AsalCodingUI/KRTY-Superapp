@@ -9,8 +9,10 @@ import { TabNavigation, TabNavigationLink } from "@/components/tab-navigation"
 import { EmptyState } from "@/components/empty-state"
 import { EmptyValue } from "@/components/empty-value"
 import { ViewToggle, useViewMode } from "@/components/view-toggle"
+import { SwitchEnter } from "@/components/switch-enter"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Collapse } from "@/components/ui/collapse"
 import {
   Popover,
   PopoverContent,
@@ -384,10 +386,10 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
           </>
         }
       />
-      {/* The list's filters as tabs on a hairline, 12px above the list
-          (not touching its header); the board has none. */}
+      {/* The list's filters as tabs, 12px above the list (no hairline
+          under them); the board has none. */}
       {!board && (
-        <div className="border-border mb-3 border-b">
+        <div className="mb-4">
           <TabNavigation plain>
             {(
               [
@@ -410,110 +412,114 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {board ? (
-        isLoading ? (
-          <div className="flex justify-center py-12">
-            <Spinner className="size-6" />
-          </div>
-        ) : (
-          <TaskBoard
-            tasks={boardTasks}
-            subsOf={subsOf}
-            commentCounts={commentCounts}
-            team={team}
-            addSignal={addSignal}
-            onOpen={(task) => openTask(task.id)}
-            onMove={move}
-            onCreate={(title, status) => create(title, null, status)}
-            wrapCard={(task, card) => (
-              <TaskContextTarget menu={menuFor(task)}>{card}</TaskContextTarget>
-            )}
-          />
-        )
-      ) : (
-        <div className="flex flex-col gap-4">
-          <GroupedList className="text-sm">
-            <div
-              className={cn(
-                listHeaderClassName,
-                "grid items-center gap-x-4",
-                phases.length ? TASK_GRID_PHASES : TASK_GRID,
-              )}
-            >
-              <span />
-              <span>{t("colTask")}</span>
-              {/* A project without phases has no phase column. */}
-              {phases.length > 0 && <span>{t("factsPhase")}</span>}
-              <span>{t("colAssignees")}</span>
-              <span>{t("factsDeadline")}</span>
-              <span className="text-right">{t("colCreated")}</span>
+      <SwitchEnter value={board ? "board" : `list:${filter}`}>
+        {board ? (
+          isLoading ? (
+            <div className="flex justify-center py-12">
+              <Spinner className="size-6" />
             </div>
-
-            {adding && (
-              <div className="gutter-x grid min-h-12 grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 py-2">
+          ) : (
+            <TaskBoard
+              tasks={boardTasks}
+              subsOf={subsOf}
+              commentCounts={commentCounts}
+              team={team}
+              addSignal={addSignal}
+              onOpen={(task) => openTask(task.id)}
+              onMove={move}
+              onCreate={(title, status) => create(title, null, status)}
+              wrapCard={(task, card) => (
+                <TaskContextTarget menu={menuFor(task)}>
+                  {card}
+                </TaskContextTarget>
+              )}
+            />
+          )
+        ) : (
+          <div className="flex flex-col gap-4">
+            <GroupedList className="text-sm">
+              <div
+                className={cn(
+                  listHeaderClassName,
+                  "grid items-center gap-x-4",
+                  phases.length ? TASK_GRID_PHASES : TASK_GRID,
+                )}
+              >
                 <span />
-                <Input
-                  autoFocus
-                  value={newTitle}
-                  placeholder={t("taskPlaceholder")}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") addTop()
-                    if (e.key === "Escape") {
-                      setAdding(false)
-                      setNewTitle("")
-                    }
-                  }}
-                  onBlur={() => {
-                    if (!newTitle.trim()) setAdding(false)
-                  }}
-                />
+                <span>{t("colTask")}</span>
+                {/* A project without phases has no phase column. */}
+                {phases.length > 0 && <span>{t("factsPhase")}</span>}
+                <span>{t("colAssignees")}</span>
+                <span>{t("factsDeadline")}</span>
+                <span className="text-right">{t("colCreated")}</span>
               </div>
-            )}
 
-            {isLoading ? (
-              <div className="flex justify-center py-12">
-                <Spinner className="size-6" />
-              </div>
-            ) : visible.length === 0 && !adding ? (
-              <EmptyState
-                placement="inner"
-                icon={<RiCheckboxCircleLine className="size-5" />}
-                title={
-                  filter === "done" ? t("tasksEmptyDone") : t("tasksEmpty")
-                }
-                action={
-                  filter === "done"
-                    ? undefined
-                    : { label: t("newTask"), onClick: () => setAdding(true) }
-                }
-              />
-            ) : (
-              visible.map((task) => (
-                <TaskRows
-                  key={task.id}
-                  task={task}
-                  subtasks={subsOf.get(task.id) ?? []}
-                  comments={commentCounts[task.id] ?? 0}
-                  expanded={Boolean(expanded[task.id])}
-                  onExpand={(open) =>
-                    setExpanded((e) => ({ ...e, [task.id]: open }))
+              {adding && (
+                <div className="gutter-x grid min-h-12 grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-x-4 py-2">
+                  <span />
+                  <Input
+                    autoFocus
+                    value={newTitle}
+                    placeholder={t("taskPlaceholder")}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addTop()
+                      if (e.key === "Escape") {
+                        setAdding(false)
+                        setNewTitle("")
+                      }
+                    }}
+                    onBlur={() => {
+                      if (!newTitle.trim()) setAdding(false)
+                    }}
+                  />
+                </div>
+              )}
+
+              {isLoading ? (
+                <div className="flex justify-center py-12">
+                  <Spinner className="size-6" />
+                </div>
+              ) : visible.length === 0 && !adding ? (
+                <EmptyState
+                  placement="inner"
+                  icon={<RiCheckboxCircleLine className="size-5" />}
+                  title={
+                    filter === "done" ? t("tasksEmptyDone") : t("tasksEmpty")
                   }
-                  phases={phases}
-                  team={team}
-                  onUpdate={update}
-                  onToggle={toggle}
-                  onRemove={remove}
-                  onDelete={() => setDeleting(task)}
-                  onOpen={() => openTask(task.id)}
-                  onAddSub={(title) => create(title, task.id)}
-                  menu={menuFor(task)}
+                  action={
+                    filter === "done"
+                      ? undefined
+                      : { label: t("newTask"), onClick: () => setAdding(true) }
+                  }
                 />
-              ))
-            )}
-          </GroupedList>
-        </div>
-      )}
+              ) : (
+                visible.map((task) => (
+                  <TaskRows
+                    key={task.id}
+                    task={task}
+                    subtasks={subsOf.get(task.id) ?? []}
+                    comments={commentCounts[task.id] ?? 0}
+                    expanded={Boolean(expanded[task.id])}
+                    onExpand={(open) =>
+                      setExpanded((e) => ({ ...e, [task.id]: open }))
+                    }
+                    phases={phases}
+                    team={team}
+                    onUpdate={update}
+                    onToggle={toggle}
+                    onRemove={remove}
+                    onDelete={() => setDeleting(task)}
+                    onOpen={() => openTask(task.id)}
+                    onAddSub={(title) => create(title, task.id)}
+                    menu={menuFor(task)}
+                  />
+                ))
+              )}
+            </GroupedList>
+          </div>
+        )}
+      </SwitchEnter>
 
       {/* Mounted from the first open on (openId stays set after). */}
       {openId && (
@@ -655,7 +661,7 @@ function TaskRows({
             >
               <RiArrowRightSLine
                 className={cn(
-                  "size-4! transition-transform",
+                  "size-4! transition-transform duration-200 ease-out motion-reduce:transition-none",
                   expanded && "rotate-90",
                 )}
               />
@@ -820,7 +826,7 @@ function TaskRows({
         </div>
       </TaskContextTarget>
 
-      {expanded && (
+      <Collapse open={expanded}>
         <div className="flex flex-col pb-2 pl-[calc(var(--page-gutter,1rem)+2.5rem)]">
           {subtasks.map((sub) => (
             <SubtaskContextTarget
@@ -871,7 +877,7 @@ function TaskRows({
             />
           </div>
         </div>
-      )}
+      </Collapse>
     </>
   )
 }

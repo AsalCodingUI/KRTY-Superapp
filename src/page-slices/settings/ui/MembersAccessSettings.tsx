@@ -518,7 +518,7 @@ export function MembersAccessSettings({
           }))}
         />
       )}
-      <div className={cx("flex items-center gap-3 pb-3", showStats && "pt-4")}>
+      <div className={"mb-4 flex items-center gap-3"}>
         <InputGroup className="w-full sm:w-[260px]">
           <InputGroupAddon>
             <RiSearchLine />

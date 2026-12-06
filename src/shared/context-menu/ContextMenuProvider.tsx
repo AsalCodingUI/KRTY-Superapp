@@ -91,7 +91,7 @@ const LONG_PRESS_MS = 500
 const FILTER_MIN_ITEMS = 10
 
 const POPUP =
-  "relative isolate bg-popover text-popover-foreground data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 nest-rounded-popover nest-p-2 max-h-(--available-height) w-max min-w-52 max-w-[min(22rem,var(--available-width))] origin-(--transform-origin) no-scrollbar overflow-x-hidden overflow-y-auto shadow-popover duration-150 ease-out outline-none data-closed:overflow-hidden"
+  "relative isolate bg-popover text-popover-foreground data-open:animate-in data-open:fade-in-0 data-open:zoom-in-96 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-96 nest-rounded-popover nest-p-2 max-h-(--available-height) w-max min-w-52 max-w-[min(22rem,var(--available-width))] origin-(--transform-origin) no-scrollbar overflow-x-hidden overflow-y-auto shadow-popover duration-150 ease-out outline-none data-closed:overflow-hidden"
 
 /** The topmost contentEditable host above `el`. */
 function editableHost(el: Element) {

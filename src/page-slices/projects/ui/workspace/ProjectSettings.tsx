@@ -139,7 +139,7 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
     <div className="flex w-full flex-col">
       <PageHeader title={t("sectionSettings")} />
       <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3 pb-1">
+        <div className="flex items-center gap-3">
           <ProjectAvatar
             id={project.id}
             name={project.name}

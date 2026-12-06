@@ -197,7 +197,7 @@ function OfficeHoliday({
   }
 
   return (
-    <div className="bg-foreground/[0.03] flex items-center justify-between gap-3 rounded-lg px-3 py-2.5">
+    <div className="bg-muted flex items-center justify-between gap-3 rounded-lg px-3 py-2.5">
       <div className="flex min-w-0 flex-col gap-0.5">
         {isSet && <Badge variant="success">{t("holidayOffice")}</Badge>}
         <p className="text-muted-foreground text-xs">

@@ -2,6 +2,7 @@ import { IdlePrefetch } from "@/components/idle-prefetch"
 import { WorkspaceTransition } from "@/components/page-transition"
 import { AppRail, AppSidebar } from "@/components/app-sidebar"
 import { AppTopbar } from "@/components/app-topbar"
+import { ShellTopRow } from "@/components/shell-controls"
 import { WorkspaceNavProvider } from "@/components/workspace-nav"
 import { SiteHeader } from "@/components/site-header"
 import { PageSheet, pageSheetContentClassName } from "@/components/page-sheet"
@@ -42,18 +43,25 @@ import { Suspense } from "react"
 // own (10px, squircle-scaled): --nest-r is that plus the 8px gap.
 const CORNER = "right:14px;bottom:14px;--nest-r:calc((10px + 0.5rem) * var(--corner-k,1))"
 const DESKTOP_CSS =
-  ":root:root{--app-topbar-height:44px;--app-tabs-height:0px}" +
   `@media (min-width:768px){[data-slot="sheet-content"][data-side="right"]{${CORNER}}}` +
   `@media (min-width:1024px){[data-slot="side-panel"]{${CORNER}}}` +
   // The shell never scrolls the document (its panes do): a tooltip or popup
   // near the bottom could otherwise scroll it, sliding the page out from
   // under the Leads web view.
   "html,body{background:transparent;overflow:hidden}" +
-  // The sheet's corner (painted in WebKit, globals.css): the window's.
-  ':root [data-paper]{--sheet-r:14px;--sheet-br:10px}' +
-  // A light wash of the chrome over the window's blur: mostly see-through.
-  '[data-slot="sidebar-wrapper"]{background-color:color-mix(in oklab,color-mix(in oklab,#fff 55%,var(--chrome)) 30%,transparent)}' +
-  '.dark [data-slot="sidebar-wrapper"]{background-color:color-mix(in oklab,var(--chrome) 25%,transparent)}' +
+  // The sheet's corners (painted in WebKit, globals.css): round toward the
+  // sidebar, square where it meets the window's edges.
+  ':root [data-paper]{--sheet-r:14px;--sheet-tr:0px;--sheet-br:0px}' +
+  // A wash of the chrome over the window's blur, translucent: 80% in
+  // light, 65–80% in dark (up with the color), so the blur always shows.
+  // In light it's lightened with white, 85% neutral down to 20% at full
+  // color: the window blur under it is gray, but a colored chrome with
+  // much white would wash out to a pale pastel.
+  '[data-slot="sidebar-wrapper"]{background-color:color-mix(in oklab,color-mix(in oklab,#fff calc(85% - var(--tint-c) * 65%),var(--chrome)) 80%,transparent)}' +
+  '.dark [data-slot="sidebar-wrapper"]{background-color:color-mix(in oklab,var(--chrome) calc(65% + var(--tint-c) * 15%),transparent)}' +
+  // The dark sidebar (Tampilan) in light mode: the same see-through wash
+  // as dark mode's chrome (over a dark window blur: DesktopThemeSync).
+  ':root[data-dark-chrome]:not(.dark) [data-slot="sidebar-wrapper"]{background-color:color-mix(in oklab,oklch(calc(0.21 + var(--tint-c) * 0.05) calc(var(--tint-c) * 0.09) var(--tint-h)) calc(65% + var(--tint-c) * 15%),transparent)}' +
   // (Not the panel inside the page sheet: it keeps its own fill.)
   '[data-slot="sidebar"]:not([data-inline]) [data-slot="sidebar-inner"]{background:transparent}'
 
@@ -113,51 +121,51 @@ export default async function Layout({
             {/* Sidebar and page stay siblings: the inset styles key off the sidebar.
             Top bar and sidebar share the tinted chrome; the page floats on it
             as one rounded sheet (Arc style). */}
+            {/* Workspace-style frame (md up): the sidebar column on the
+                chrome (its top row holds the controls, the Mac app's
+                traffic lights), the page one white sheet beside it, the
+                window's full height unless the tab row is shown
+                (site-header.tsx: two or more tabs, or the panel folded). */}
             <div
-              className={cn(
-                "flex min-h-0 w-full flex-1",
-                // 6px from the window's edge (Fibery-close); in the Mac app
-                // a 10px radius runs parallel to the 16pt window corner.
-                "md:pr-1.5 md:pb-1.5",
-              )}
+              data-shell-row=""
+              className="flex min-h-0 w-full flex-1"
             >
-              {/* The rail on the chrome (mark, Kantor / Project, theme); the
-                  panel with the rest is inside the page sheet. */}
-              <AppRail />
-              {/* The page sheet (components/page-sheet.tsx), shared with the
-              client portal. */}
+              <div className="hidden min-h-0 shrink-0 flex-col md:flex">
+                <ShellTopRow />
+                <div className="flex min-h-0 flex-1">
+                  {/* The rail (workspaces, theme), then the panel (on
+                      phones a sheet, portaled out of this hidden column). */}
+                  <AppRail />
+                  <AppSidebar />
+                </div>
+              </div>
               {/* min-h-0: the sheet scrolls inside the column instead of
-                  growing it past the window. */}
+                  growing it past the window. The sheet meets the window's
+                  top (no tab row), right and bottom edges. */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                {/* The tabs, on the chrome above the sheet (the Mac app
-                    has them in its top strip). */}
-                {!desktop && (
-                  // ‹ › pulled 10px toward the rail's toggle, so the three
-                  // read as one row (the toggle's 40px box ends 10px in
-                  // from the rail's edge; no overlap).
-                  <div className="md:-ml-2.5">
-                    <Suspense>
-                      <SiteHeader />
-                    </Suspense>
-                  </div>
-                )}
-                {/* Banners (view-as, announcements): on the chrome between
-                    the tabs and the page, as wide as the page. */}
+                {/* Banners (view-as, announcements): on the chrome above
+                    the sheet, as wide as it. */}
                 <AppBannerStack>
                   <ImpersonationBanner />
                   <AnnouncementBanner />
                 </AppBannerStack>
                 <PageSheet
                   mac={desktop}
-                  // Phones: the sidebar is a sheet of its own (portal).
-                  aside={<AppSidebar />}
-                  // pt-3: the title row 12px down, level with "Kantor".
-                  className="max-md:pt-2 md:pt-3"
+                  flush
+                  // The app's tabs: a bar on the sheet's top (2+ tabs, or
+                  // the panel folded: site-header.tsx).
+                  header={
+                    <Suspense>
+                      <SiteHeader />
+                    </Suspense>
+                  }
+                  // The title row 20px down.
+                  className="max-md:pt-2 md:pt-5"
                 >
                   <div
                     className={cn(
                       pageSheetContentClassName,
-                      "pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-6",
+                      "pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-8",
                     )}
                   >
                     <WorkspaceTransition>

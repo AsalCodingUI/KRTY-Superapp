@@ -107,7 +107,7 @@ export function ProjectProperties({
 
   return (
     // On the content's edges like the cards under it (no bleed).
-    <div className="border-border flex flex-wrap items-center gap-x-6 gap-y-3 border-b pb-4 text-sm">
+    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 pb-4 text-sm">
       {status && (
         <span className={item}>
           <span

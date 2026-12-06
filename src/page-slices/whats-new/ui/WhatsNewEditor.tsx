@@ -337,7 +337,7 @@ function WhatsNewEditorDialog({
                         "text-meta inline-flex h-8 items-center rounded-full border px-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]",
                         on
                           ? "bg-foreground text-background border-transparent"
-                          : "border-border text-muted-foreground hover:bg-foreground/[0.05]",
+                          : "border-border text-muted-foreground hover:bg-muted",
                       )}
                     >
                       {t(TAG[tag].label)}

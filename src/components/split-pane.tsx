@@ -43,7 +43,7 @@ export function SplitPane({
  * room and doesn't scroll (globals.css). SplitPane, the calendar.
  */
 export const sheetFillClassName =
-  "lg:mx-[calc(var(--page-gutter)*-1)] lg:-mt-3 lg:-mb-6 lg:h-[calc(100svh-var(--app-topbar-height)-var(--app-tabs-height,0px)-var(--app-banner-height,0px)-0.375rem)]"
+  "lg:mx-[calc(var(--page-gutter)*-1)] lg:-mt-5 lg:-mb-8 lg:h-[calc(100svh-var(--app-topbar-height)-var(--app-tabs-height,0px)-var(--app-banner-height,0px))]"
 
 /** The list column (320px, or `className` for another width). */
 export function SplitPaneList({
@@ -63,9 +63,10 @@ export function SplitPaneList({
 }
 
 /**
- * The list's title row, level with the sidebar panel's "Kantor" and the
- * detail's bar: 32px, 12px from the sheet's top, the name in 14px medium
- * (like Kantor), a quiet count beside it, actions on the right.
+ * The list's title row, where every page's title is (PageHeader): 36px,
+ * 20px from the sheet's top (SplitPaneHead), the name in the page title
+ * size, a quiet count beside it, actions on the right. The detail's bar
+ * sits level with it.
  */
 export function SplitPaneTitle({
   title,
@@ -77,8 +78,8 @@ export function SplitPaneTitle({
   actions?: React.ReactNode
 }) {
   return (
-    <div className="flex h-8 items-center justify-between gap-2">
-      <h1 className="text-foreground flex min-w-0 items-baseline gap-1.5 text-sm font-medium">
+    <div className="flex h-9 items-center justify-between gap-2">
+      <h1 className="text-heading text-page-title flex min-w-0 items-baseline gap-1.5 font-medium">
         <span className="truncate">{title}</span>
         {count !== undefined && (
           <span className="text-tertiary-foreground font-normal tabular-nums">
@@ -100,7 +101,7 @@ export function SplitPaneHead({
 }: React.ComponentProps<"div">) {
   return (
     <div
-      className={cn("flex flex-col gap-3 px-6 pt-3 pb-3", className)}
+      className={cn("flex flex-col gap-3 px-6 pt-3 pb-3 lg:pt-5", className)}
       {...props}
     />
   )

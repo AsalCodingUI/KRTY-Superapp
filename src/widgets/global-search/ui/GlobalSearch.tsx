@@ -12,6 +12,8 @@ import {
 import dynamic from "next/dynamic"
 import { useEffect, useState } from "react"
 import { useMountOnce } from "@/shared/hooks/useMountOnce"
+import { panelIconButtonClassName } from "@/components/new-menu"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 const loadDialog = () => import("./GlobalSearchDialog")
 const GlobalSearchDialog = dynamic(loadDialog, { ssr: false })
@@ -19,7 +21,14 @@ const preloadDialog = () => void loadDialog()
 
 /** Opens with ⌘K / Ctrl+K from anywhere, or from the top bar field. */
 /** A sidebar row like Beranda (icon, label, ⌘K hint). */
-export function GlobalSearch({ className }: { className?: string }) {
+export function GlobalSearch({
+  className,
+  variant = "row",
+}: {
+  className?: string
+  /** "icon": a magnifier in the panel's title row (workspace-style). */
+  variant?: "row" | "icon"
+}) {
   const [open, setOpen] = useState(false)
   // Text to start with (the right-click menu's "Cari di app").
   const [initialQuery, setInitialQuery] = useState("")
@@ -61,6 +70,34 @@ export function GlobalSearch({ className }: { className?: string }) {
       initialQuery={initialQuery}
     />
   )
+
+  if (variant === "icon")
+    return (
+      <>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={tc("search")}
+                aria-keyshortcuts={isMac ? "Meta+K" : "Control+K"}
+                onClick={openSearch}
+                onMouseEnter={preloadDialog}
+                onFocus={preloadDialog}
+                className={cn(panelIconButtonClassName, className)}
+              />
+            }
+          >
+            <RiSearchLine />
+          </TooltipTrigger>
+          <TooltipContent side="bottom" className="flex items-center gap-2">
+            {tc("search")}
+            <Kbd>{isMac ? "⌘K" : "Ctrl+K"}</Kbd>
+          </TooltipContent>
+        </Tooltip>
+        {dialog}
+      </>
+    )
 
   return (
     <SidebarMenuItem>

@@ -79,7 +79,7 @@ export function PortalDocuments({
           placement="inner"
         />
       ) : (
-        <div className="gap-section flex flex-col pt-2">
+        <div className="gap-section flex flex-col">
           {(Object.keys(KINDS) as Kind[]).map((kindKey) => {
             const items = ordered.filter((d) => kindOf(d) === kindKey)
             if (!items.length) return null

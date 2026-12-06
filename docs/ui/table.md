@@ -28,9 +28,9 @@ sits inside `GroupedList` and gets `data-slot="list-row"`, `relative`,
 
 **Rows**
 
-- Two heights only: `min-h-12` (one line), or `ListRow desc` = `min-h-14`
-  when a description line runs under the title. Nothing else (no
-  `min-h-11`, `h-11`, `min-h-16`).
+- Two heights only: `min-h-12` (one line, 48px), or `ListRow desc` =
+  `min-h-14` (56px) when a description line runs under the title (table
+  cells `h-12`). Nothing else.
 - `py-2`, `text-sm`, sides `gutter-x`. Inside a list that is `--bleed`
   (12px): the list sits on the content edge (like grid cards and the
   search field), the pills and hover fill it, and row text is 12px in from
@@ -42,9 +42,13 @@ sits inside `GroupedList` and gets `data-slot="list-row"`, `relative`,
 - Checkbox column: 24px from the checkbox to the next column
   (`grid-cols-[1.5rem_…] gap-x-4`; DataTable's select cell `pr-4 pl-2`).
 
-**No lines**
+**Lines**
 
-- No `border-b` / `border-t` / `divide-y` between rows, under the column
+- One hairline between rows (`after:` on `listRowClassName`, on the
+  text's edges, none after the last; DataTable rows `border-b`), light:
+  `border-border/50` on DataTable rows (a collapsed table paints the
+  border tone darker), `bg-border/70` on list rows. Built
+  in: never add `border-b` / `divide-y` by hand. None under the column
   labels or around groups.
 
 **Hover and selection**

@@ -19,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { useUserProfile } from "@/shared/hooks/useUserProfile"
@@ -210,6 +211,8 @@ export function OneOnOne({ period }: { period: string }) {
   const refresh = () => queryClient.invalidateQueries({ queryKey })
 
   const [form, setForm] = useState<SlotForm | null>(null)
+  // The location field settles in when Offline opens it (switch-enter.tsx).
+  const locationRef = useSwitchEnter<HTMLInputElement>(form?.mode === "offline")
   const [editing, setEditing] = useState<Slot | null>(null)
   const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -498,6 +501,7 @@ export function OneOnOne({ period }: { period: string }) {
                 </div>
                 {form.mode === "offline" && (
                   <Input
+                    ref={locationRef}
                     maxLength={120}
                     placeholder={t("locationPlaceholder")}
                     value={form.location}

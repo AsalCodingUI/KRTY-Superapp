@@ -55,7 +55,7 @@ export const EVENT_TONE: Record<
   },
   neutral: {
     dot: "bg-muted-foreground",
-    block: "bg-foreground/[0.06] hover:bg-foreground/10",
+    block: "bg-muted hover:bg-accent",
     title: "text-foreground",
   },
 }

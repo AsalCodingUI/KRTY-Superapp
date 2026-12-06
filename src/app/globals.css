@@ -54,9 +54,9 @@
   --text-stat: 20px; /* stat values */
   --text-stat--line-height: 26px;
   --text-stat--letter-spacing: -0.02em;
-  --text-page-title: 24px; /* the page's one h1 (PageHeader) */
-  --text-page-title--line-height: 30px;
-  --text-page-title--letter-spacing: -0.02em;
+  --text-page-title: 18px; /* the page's one h1 (PageHeader), compact */
+  --text-page-title--line-height: 26px;
+  --text-page-title--letter-spacing: -0.01em;
   --text-kpi: 28px; /* big KPI numbers */
   --text-kpi--line-height: 34px;
   --text-kpi--letter-spacing: -0.025em;
@@ -64,6 +64,9 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* A bare transition-* (no ease-*) gets the one curve too, not
+     Tailwind's weak default (docs/ui/motion.md). */
+  --default-transition-timing-function: var(--ease-out);
 
   /* Checkbox tick draws itself in (stroke), once, when it gets checked. */
   /* The checkbox tick's dash (16, components/ui/checkbox.tsx). */
@@ -273,6 +276,36 @@
   }
 }
 
+/* Skeleton: a soft light sweeping across, left to right, while loading
+   (components/ui/skeleton.tsx). Background position only: paint, no
+   layer. Reduced motion: the still fill. */
+@keyframes skeleton-sweep {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@utility skeleton-shimmer {
+  --sweep: rgb(255 255 255 / 0.55);
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    var(--sweep) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-sweep 1.6s var(--ease-in-out) infinite;
+  @variant dark {
+    --sweep: rgb(255 255 255 / 0.045);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* Gentle entrance for rare moments (empty states, a swapped-in row): rise
    and fade in once. Reduced motion keeps the fade, drops the rise. */
 @utility enter-rise {
@@ -289,12 +322,19 @@
   }
 }
 
-/* Stats strip (Mercury): label over value, side by side, no boxes. */
+/* Stats strip: one outlined card split into cells, label over value.
+   From lg the cells share a row with a light hairline between them;
+   below, a 2–3 column grid (components/stat-strip.tsx). */
 @utility stat-strip {
-  @apply flex flex-wrap items-start gap-x-10 gap-y-4;
+  @apply bg-card border-border rounded-card grid grid-cols-2 gap-y-1 border py-1 sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none lg:divide-x lg:divide-border/60;
+  /* Overhangs the content edge by --bleed (12px) like the list's header
+     band and the tab pills, so the first label sits on it, level with the
+     title; outside a page (no --bleed) it stays put. */
+  margin-inline: calc(var(--bleed, 0px) * -1);
 }
 @utility stat-tile {
-  @apply flex min-w-0 flex-col gap-1;
+  @apply flex min-w-0 flex-col gap-1 py-3.5;
+  padding-inline: var(--bleed, 1.25rem);
 }
 
 /* Scrollbars: a thin rounded thumb that sits a little in from the edge, in
@@ -427,6 +467,7 @@
   --color-chrome-active: var(--chrome-active);
   --color-chrome-selected: var(--chrome-selected);
   --color-chrome-label: var(--chrome-label);
+  --color-chrome-muted: var(--chrome-muted);
   --color-chrome-field: var(--chrome-field);
   --color-chrome-border: var(--chrome-border);
   --color-inverse: var(--inverse);
@@ -488,7 +529,7 @@
      the rest (they derive from --radius). Pills: rounded-control. */
   --radius-chip: calc(var(--radius) * 0.8); /* ListChip, textarea, tooltip */
   --radius-row: var(--radius); /* row highlight, header pill */
-  --radius-card: calc(var(--radius) * 1.4); /* cards, panels, embeds */
+  --radius-card: calc(var(--radius) * 1.8); /* cards, panels, embeds */
   --radius-popover: calc(var(--radius) * 1.8); /* popovers, menus, toasts */
   --radius-dialog: calc(var(--radius) * 2.2); /* dialogs, sheets, glass card */
 }
@@ -532,12 +573,17 @@
   --chrome-gradient: none;
   --grad-l: 0.93;
   --grad-c: 0.05;
-  /* #F6F6F6 when neutral; a colored theme reaches the same 0.90 as before. */
+  /* #F6F6F6 when neutral. Colored, it gets clearly saturated: near-white
+     can't hold much chroma (it clips to a dusty pastel), so lightness
+     drops with the intensity (0.84 at full) while chroma climbs to 0.14. */
   --chrome: oklch(
-    calc(0.9731 - var(--tint-c) * 0.0731) calc(var(--tint-c) * 0.085)
+    calc(0.9731 - var(--tint-c) * 0.13) calc(var(--tint-c) * 0.14)
       var(--tint-h)
   );
-  --chrome-hover: oklch(0 0 0 / 5%);
+  /* Overlays on the chrome lean to its hue (a darker shade of it, not
+     plain black), so hover / selected rows don't gray the color out. */
+  --chrome-shade: oklch(0.3 calc(var(--tint-c) * 0.12) var(--tint-h));
+  --chrome-hover: color-mix(in oklab, var(--chrome-shade) 6%, transparent);
   /* See-through white on the chrome: the active app tab, thumbs. */
   --chrome-active: oklch(1 0 0 / 90%);
   /* The page sheet: pure white whatever the chrome tint or gradient, and
@@ -545,7 +591,7 @@
   --paper: #fff;
   /* The sidebar's selected row (nav item, workspace tab): a darker
      see-through fill, no shadow. The white pill is for the app tabs. */
-  --chrome-selected: oklch(0 0 0 / 5%);
+  --chrome-selected: color-mix(in oklab, var(--chrome-shade) 7%, transparent);
   /* Active thumbs (segmented, tabs, toggles): the same see-through white
      as the sidebar's active pill. */
   --thumb: var(--chrome-active);
@@ -618,14 +664,14 @@
   --card-foreground: oklch(0.289 var(--tint-ink) var(--tint-h));
   --popover: #ffffff;
   --popover-foreground: oklch(0.289 var(--tint-ink) var(--tint-h));
-  /* Brand blue on the neutral theme; on a colored theme the primary turns
-     a deep shade of that theme instead (full from 25% intensity up), so
-     buttons, checks, tabs and links match the tint. */
+  /* Brand blue on the neutral theme; on a colored theme the primary is
+     that theme's color, as vivid as the blue (full from 25% intensity
+     up), so buttons, checks, tabs and links match the tint: pink → pink. */
   --primary-mix: calc(min(1, var(--tint-c) * 4) * 100%);
   --primary: color-mix(
     in oklch,
     var(--blue-9),
-    oklch(0.3 0.07 var(--tint-h)) var(--primary-mix)
+    oklch(0.58 0.19 var(--tint-h)) var(--primary-mix)
   );
   --primary-foreground: #ffffff;
   /* Primary as text on its own tint (default badges): never lighter than
@@ -637,7 +683,7 @@
   --primary-subtle: color-mix(in oklab, var(--primary) 14%, transparent);
   /* Fills, hovers, chips: see-through ink, so they pick up the tint of
      whatever they sit on (page, popover, chrome). */
-  --secondary: oklch(0.22 0 0 / 0.035);
+  --secondary: var(--muted); /* alias: the same fill as muted */
   /* Text ladder (light): foreground 0.289 → secondary 0.405 → muted 0.52
      → tertiary 0.633, even 0.115 steps. */
   --secondary-foreground: oklch(0.405 var(--tint-ink) var(--tint-h));
@@ -671,12 +717,16 @@
   --info: var(--blue-9);
   --info-foreground: #ffffff;
   --info-subtle: var(--blue-3);
-  --neutral-subtle: oklch(0.22 0 0 / 0.06);
-  --neutral-ink: oklch(0.52 var(--tint-ink) var(--tint-h));
+  /* Aliases (2026-12-06 audit): the neutral badge is the accent fill with
+     the muted ink, not tokens of its own. */
+  --neutral-subtle: var(--accent);
+  --neutral-ink: var(--muted-foreground);
   /* Translucent ink: #f3f3f3 on white, and still a shade darker than any
      tinted or see-through fill under it (never a lighter line). */
   --border: oklch(0 0 0 / 0.047);
-  --input: #dddddd;
+  /* #ddd on white, see-through like every other neutral (on a tinted
+     chrome it darkens the tint instead of laying gray on it). */
+  --input: oklch(0 0 0 / 0.133);
   --field: oklch(1 0 0 / 0.7);
   --field-hover: oklch(1 0 0 / 0.9);
   /* One border tone for lines and outlines alike (fields, chips, kbd):
@@ -701,7 +751,7 @@
   --sidebar-accent: var(--chrome-hover);
   --sidebar-active: var(--chrome-selected);
   --sidebar-accent-foreground: oklch(0.289 var(--tint-ink) var(--tint-h));
-  --sidebar-border: oklch(0 0 0 / 0.059); /* #f0f0f0 on white, ink on anything else */
+  --sidebar-border: var(--border); /* one hairline tone (was 5.9%) */
   --sidebar-ring: var(--ring);
   /* Row highlights (tables + lists): opaque so cell edges never seam. */
   --row-surface: var(--background);
@@ -720,18 +770,20 @@
   --success-subtle: var(--green-3);
   --warning-subtle: var(--amber-3);
   --info-subtle: var(--blue-3);
-  --neutral-subtle: oklch(0.935 0 0 / 7%);
-  --neutral-ink: oklch(0.935 0 0 / 60%);
+  --neutral-subtle: var(--accent);
+  --neutral-ink: var(--muted-foreground);
   --field-border-hover: transparent;
   --focus-ring: color-mix(in oklab, var(--primary) 22%, transparent);
   --backdrop: rgb(0 0 0 / 55%);
-  /* Neutral graphite palette (design-tool inspector style): dark canvas,
+  /* Codex-like (2026-12-05): the page (--surface, ~#0f0f0f) darker than
+     the chrome (~#1b1b1b); cards and fields lift from it.
+     Neutral graphite palette (design-tool inspector style): dark canvas,
      lifted panels, solid gray fields, navy/sky-blue accent. */
-  --background: oklch(0.235 0 0);
+  --background: oklch(0.175 0 0);
   --foreground: oklch(0.935 0 0);
-  --card: oklch(0.265 0 0);
+  --card: oklch(0.21 0 0);
   --card-foreground: oklch(0.935 0 0);
-  --popover: oklch(0.265 0 0);
+  --popover: oklch(0.235 0 0);
   --popover-foreground: oklch(0.935 0 0);
   /* Dark: a light shade of the theme, with dark text on it. All or nothing
      (any tint switches it): halfway between blue with white text and the
@@ -740,7 +792,7 @@
   --primary: color-mix(
     in oklch,
     var(--blue-9),
-    oklch(0.86 0.06 var(--tint-h)) var(--primary-mix)
+    oklch(0.74 0.15 var(--tint-h)) var(--primary-mix)
   );
   --primary-foreground: color-mix(
     in oklch,
@@ -752,8 +804,10 @@
   --primary-hover: color-mix(in oklch, var(--primary), white 12%);
   /* A tint of the theme color (selected days, own events). */
   --primary-subtle: color-mix(in oklab, var(--primary) 14%, transparent);
-  --secondary: oklch(1 0 0 / 0.08);
-  --secondary-foreground: oklch(0.935 0 0);
+  --secondary: var(--muted);
+  /* Text ladder (dark): foreground 0.935 → secondary 0.80 → muted 0.65
+     → tertiary 0.54 (secondary was the foreground itself). */
+  --secondary-foreground: oklch(0.8 0 0);
   --muted: oklch(1 0 0 / 0.06);
   --muted-solid: color-mix(in oklab, #fff 6%, var(--background));
   --muted-foreground: oklch(0.65 0 0);
@@ -772,7 +826,7 @@
   --warning-foreground: oklch(0.2 0.02 75);
   --info: var(--blue-9);
   --info-foreground: #ffffff;
-  --border: oklch(0.3 0 0);
+  --border: oklch(0.26 0 0);
   --input: oklch(1 0 0 / 9%);
   --field: oklch(1 0 0 / 4.5%);
   --field-hover: oklch(1 0 0 / 6.3%);
@@ -784,7 +838,7 @@
   --chart-4: oklch(0.555 0.163 48.998);
   --chart-5: oklch(0.473 0.137 46.201);
   --chrome: oklch(
-    calc(0.215 + var(--tint-c) * 0.02) calc(var(--tint-c) * 0.06) var(--tint-h)
+    calc(0.21 + var(--tint-c) * 0.05) calc(var(--tint-c) * 0.09) var(--tint-h)
   );
   --grad-l: 0.27;
   --grad-c: 0.05;
@@ -809,18 +863,55 @@
     0 0 0 1px oklch(1 0 0 / 0.07), 0 42px 104px -18px oklch(0 0 0 / 0.32);
   --elev-5-drop: drop-shadow(0 30px 60px oklch(0 0 0 / 0.6));
   --sidebar: var(--chrome);
-  --surface: oklch(0.25 0 0);
+  --surface: oklch(0.17 0 0);
   --sidebar-foreground: oklch(0.935 0 0);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: var(--chrome-hover);
   --sidebar-active: var(--chrome-selected);
   --sidebar-accent-foreground: oklch(0.96 0 0);
-  --sidebar-border: oklch(0.305 var(--tint-ink) var(--tint-h));
+  --sidebar-border: oklch(0.265 var(--tint-ink) var(--tint-h));
   --sidebar-ring: var(--ring);
   --row-surface: var(--surface);
   --row-hover: color-mix(in oklch, var(--foreground) 4%, var(--surface));
   --row-selected: color-mix(in oklch, var(--foreground) 6%, var(--surface));
+}
+
+/* Dark: inside a dialog, sheet, popover or menu the "page" is the overlay
+   (--popover, a step above the #0f0f0f page). Rows, avatars, a field's
+   separator label, cards and anything else painted with the page or card
+   colour take the overlay's instead of showing as dark patches. Derived
+   tokens are re-declared: they resolve where they're defined. */
+.dark
+  :is(
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"]
+  ) {
+  --background: var(--popover);
+  --surface: var(--popover);
+  --card: color-mix(in oklab, #fff 3%, var(--popover));
+  --muted-solid: color-mix(in oklab, #fff 6%, var(--popover));
+  --row-surface: var(--popover);
+  --row-hover: color-mix(in oklch, var(--foreground) 4%, var(--popover));
+  --row-selected: color-mix(in oklch, var(--foreground) 6%, var(--popover));
+}
+
+/* Dark: menus (select, dropdown, popover) sit a step above dialogs and
+   sheets (0.265 vs 0.235), so a select opened in a dialog reads as on top
+   of it instead of the same gray with a hairline between. */
+.dark
+  :is(
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="dropdown-menu-sub-content"],
+    [data-slot="select-content"]
+  ) {
+  --popover: oklch(0.265 0 0);
 }
 
 /* Spinners take the theme's hue; inside a button they keep the button's
@@ -855,7 +946,7 @@
 }
 :root[data-dark-chrome]:not(.dark) [data-slot="sidebar-wrapper"] {
   background-color: oklch(
-    calc(0.215 + var(--tint-c) * 0.02) calc(var(--tint-c) * 0.06) var(--tint-h)
+    calc(0.21 + var(--tint-c) * 0.02) calc(var(--tint-c) * 0.06) var(--tint-h)
   );
   background-image: none;
 }
@@ -941,6 +1032,25 @@
   ) {
     mix-blend-mode: plus-lighter;
   }
+}
+/* The submenu's tree lines are ink too (chrome-border, see-through),
+   blended like the icons: the opaque hairline drew a black line on the
+   dark sidebar. */
+[data-slot="sidebar-menu-sub-item"]::before,
+[data-slot="sidebar-menu-sub-item"]::after {
+  mix-blend-mode: darken;
+}
+@supports (mix-blend-mode: plus-darker) {
+  [data-slot="sidebar-menu-sub-item"]::before,
+  [data-slot="sidebar-menu-sub-item"]::after {
+    mix-blend-mode: plus-darker;
+  }
+}
+:where(.dark, :root[data-dark-chrome]:not(.dark) [data-chrome-dark])
+  [data-slot="sidebar-menu-sub-item"]::before,
+:where(.dark, :root[data-dark-chrome]:not(.dark) [data-chrome-dark])
+  [data-slot="sidebar-menu-sub-item"]::after {
+  mix-blend-mode: plus-lighter;
 }
 /* See-through white (active pills, thumbs) blends lighten, so the tint
    under it still shows. Only for fill-only layers (sliding indicators):
@@ -1203,16 +1313,19 @@
   animation-timing-function: var(--ease-out);
 }
 
-/* From md up the web has no top bar: brand, search, notifications and the
-   account are in the sidebar (app-sidebar.tsx), the tabs on the chrome
-   above the page (site-header.tsx: py-1.5 + h-8 = 44px, its tabs level
-   with the sidebar's workspace row). The Mac app keeps its 52pt strip
-   for the traffic lights, with the tabs in it ((main)/layout.tsx,
-   :root:root wins). */
+/* From md up there is no top bar (web and Mac): the sidebar column's top
+   row holds the controls and the Mac app's traffic lights
+   (shell-controls.tsx); the tab row (44px) sits above the page only when
+   it has something to show (site-header.tsx). */
 @media (min-width: 768px) {
   :root {
     --app-topbar-height: 0px;
     --app-tabs-height: 2.75rem;
+  }
+  /* The app's tab row shows only with two or more tabs or the panel
+     folded (site-header.tsx); without it the sheet starts at the top. */
+  :root:has([data-shell-row]):not(:has([data-slot="app-tabs"])) {
+    --app-tabs-height: 0px;
   }
 }
 
@@ -1372,25 +1485,104 @@
    off. Transform, opacity and filter transitions, animations and
    will-change make layers come and go with every hover; without them the
    page stays put. Colour and shadow transitions paint in place (no layer),
-   so hovers still fade. Blend modes (the sheet's shadow, inked chrome,
+   so hovers still fade; width, radius, grid rows and the painted corners
+   are layout and paint too (the panel folding, Collapse's height). Blend modes (the sheet's shadow, inked chrome,
    light thumbs) put the page's layers over ⌘K's glass now and then: plain
    there. Of the animations only the loading indicators keep moving. Lift
    once macOS ships the fix (seen on macOS 27.3 beta, build 26C5056a). */
+/* Motion off only while :root has data-webkit-still (set by
+   MotionProvider when WEBKIT_STILL in shared/lib/motion.ts is on). Off
+   since 2026-12-05 to see whether macOS still shows the bug. Blend modes
+   are off only while a dialog is open (since 2026-12-06). */
 @supports (font: -apple-system-body) {
-  *,
-  *::before,
-  *::after {
-    transition-property: color, background-color, border-color, outline-color,
-      text-decoration-color, fill, stroke, box-shadow !important;
-    animation: none !important;
-    will-change: auto !important;
+  /* Blend modes stay on (plus-darker ink on the chrome) except while a
+     dialog or popup is open: the bug drew the page's layers over ⌘K's
+     glass, so they go plain only then. */
+  :root:has([role="dialog"], [role="alertdialog"]) *,
+  :root:has([role="dialog"], [role="alertdialog"]) *::before,
+  :root:has([role="dialog"], [role="alertdialog"]) *::after {
     mix-blend-mode: normal !important;
   }
-  .animate-spin {
+  /* The light thumbs (segmented, tabs, toggles) ride a moving layer:
+     WebKit blends that plus-lighter against nothing and the thumb shows
+     see-through. Plain there; 90% white reads the same on any fill. */
+  .blend-light {
+    mix-blend-mode: normal !important;
+  }
+  :root[data-webkit-still] *,
+  :root[data-webkit-still] *::before,
+  :root[data-webkit-still] *::after {
+    transition-property: color, background-color, border-color, outline-color,
+      text-decoration-color, fill, stroke, box-shadow, width, border-radius,
+      grid-template-rows, --c-tl, --c-bl !important;
+    animation: none !important;
+    will-change: auto !important;
+  }
+  :root[data-webkit-still] .animate-spin {
     animation: spin 1s linear infinite !important;
   }
-  .animate-pulse {
+  :root[data-webkit-still] .skeleton-shimmer {
+    animation: skeleton-sweep 1.6s var(--ease-in-out) infinite !important;
+  }
+  :root[data-webkit-still] .animate-pulse {
     animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important;
   }
 }
 
+
+/* The panel folded (md up, Codex's): no sheet set on the chrome. The
+   chrome takes the page's white and the page sits on it flush, without
+   corners; a hairline right of the rail is the only edge (from
+   below the top row). The dark sidebar (Tampilan) goes white too: folded,
+   ShellTopRow drops data-dark-chrome, so its ink turns dark with it. */
+@media (min-width: 768px) {
+  :root:not([data-dark-chrome])
+    [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-state="collapsed"]),
+  .dark [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-state="collapsed"]) {
+    background-color: var(--background);
+    & [data-slot="page-sheet"] > div,
+    & [data-paper] {
+      border-radius: 0;
+      --sheet-r: 0px;
+      --sheet-tl: 0px;
+      --sheet-bl: 0px;
+    }
+    & [data-slot="sidebar-compact"] {
+      box-shadow: inset -1px 0 var(--border);
+    }
+  }
+  .dark [data-slot="sidebar-wrapper"]:has([data-slot="sidebar"][data-state="collapsed"]) {
+    background-color: var(--surface);
+  }
+}
+
+/* Folding and opening the panel animate as one (200ms ease-out, the
+   panel's own width transition): the chrome fades to the page's white,
+   the sheet's corners close, the rail's hairline fades in, and the page
+   widens with the panel. The Mac app paints the corners from --c-tl /
+   --c-bl, so they're registered lengths that can transition. */
+@property --c-tl {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --c-bl {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  [data-slot="sidebar-wrapper"]:not([data-resizing]) {
+    transition: background-color 200ms ease-out;
+    & [data-slot="page-sheet"] > div,
+    & [data-paper] {
+      transition:
+        border-radius 200ms ease-out,
+        --c-tl 200ms ease-out,
+        --c-bl 200ms ease-out;
+    }
+    & [data-slot="sidebar-compact"] {
+      transition: box-shadow 200ms ease-out;
+    }
+  }
+}

@@ -4,6 +4,7 @@ import {
   HouseWindowSolid,
   InboxSolid,
   LockSolid,
+  Sparkles,
 } from "@/components/icons"
 import { siteConfig } from "@/app/siteConfig"
 import type { MessageKey } from "@/shared/i18n/messages"
@@ -127,7 +128,10 @@ export const globalItems = (): WorkspaceItem[] => [
  * Pages with no row of their own (a scope of another page): named here so
  * tab titles and search still find them.
  */
-export const scopePages = (): WorkspaceItem[] => []
+export const scopePages = (): WorkspaceItem[] => [
+  // The rail's bottom icon (app-sidebar.tsx): its tab reads "Yang baru".
+  { name: "whatsNew", href: links.whatsNew, icon: Sparkles },
+]
 
 export const workspaces: Workspace[] = [
   {

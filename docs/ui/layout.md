@@ -36,13 +36,18 @@ SidebarProvider  bg-chrome h-svh flex-col                      (tinted chrome)
 │  │  header: brand · workspace tabs + bell · search (outline pill)
 │  │  bottom: notices · What's new · Settings · account · theme / chrome color
 │  └─ column
-│     ├─ SiteHeader  ◫ ‹ › + the tab row, on the chrome, pt-3 h-8 pb-2 (--app-tabs-height);
+│     ├─ PageSheet header: SiteHeader, the app's tabs as a 44px bar on the
+│     │              sheet's white (a fade under it), only with 2+ tabs or the
+│     │              panel folded (then it also holds ◫ ‹ ›); + after the tabs; the active tab
+│     │              a gray pill, 13px (--app-tabs-height);
+│     │              the sheet meets the window's top, right and bottom edges
+│     │              (PageSheet flush: only the corners toward the sidebar round);
 │     ├─ AppBannerStack  between the tabs and the sheet, as wide as the sheet;
 │     │                  publishes --app-banner-height (view-as, announcements)
 │     │              fixed: only the sheet scrolls (widgets/app-tabs)
-│     └─ PageSheet   shadow layer + SidebarInset (components/page-sheet.tsx)
+│     └─ PageSheet   SidebarInset, no shadow (components/page-sheet.tsx)
 │        SidebarInset  scroll-pane · md:rounded-dialog (Mac 10px) · md:pt-6
-│        └─ content    gutter-x flex-col gap-4 · pb-6 (phones pb for the tab bar)
+│        └─ content    gutter-x flex-col gap-5 · md:pt-5 · md:pb-8 (phones pb for the tab bar)
 │           └─ WorkspaceTransition › Suspense › the page
 └─ MobileNav      floating tab bar, phones only (md:hidden)
 ```
@@ -56,36 +61,49 @@ inside it (see overlay.md).
 **Page**
 
 - A page is `<div className="flex flex-col">` that starts with
-  `PageHeader` (a 32px title row, 14px medium, 12px from the sheet's top,
-  level with the sidebar panel's "Kantor"). Then, in this order when present:
-  `TabNavigation`, `StatStrip`, a filter/search row (`pt-4 pb-3`), the
-  content. Full width on the gutter; no `mx-auto max-w-*` page container
+  `PageHeader` (a 36px title row, `text-page-title` 18px medium, 20px
+  from the sheet's top, `pb-4`). Then, in this order when present:
+  `TabNavigation`, `StatStrip` (`my-4`; no top margin right under
+  `PageHeader`, whose `pb-4` is already the 16px), a filter/search row (`mb-4`),
+  the content. Every step is 16px (audit 2026-12-05): no `pt-*` on a tab
+  body or toolbar, no `gap-*` on the page root to space these, no
+  hairline under the header or tabs. Loading skeletons copy the same
+  rhythm (`min-h-9 pb-4` title row, pill tabs bled `-mx-3`).
+- One left edge: the title, tab text, stat labels and the list's first
+  column all start on the gutter. Fills (tab pills, the stats card, the
+  list header band, row hovers) overhang it by `--bleed` (12px) on both
+  sides; text never moves. Full width on the gutter; no `mx-auto max-w-*` page container
   (documents in dialogs read at `max-w-3xl`).
-- One `h1` per page and it is `PageHeader`'s (`text-sm font-medium`, in a
-  32px row: the panel's "Kantor" size and level). No description under the title
+- One `h1` per page and it is `PageHeader`'s (`text-heading text-page-title
+  font-medium`, 18px, in a 36px row; compact, 2026-12-05). No
+  semibold / bold titles: medium is the heaviest weight. No description under the title
   (`description` is deprecated and ignored).
 - Back: `back={{ href, label }}` (or `onClick`) — a square outline
   `icon-sm` ← with a "Kembali ke …" tooltip. Use it on detail pages that
   have one obvious parent (process editor, employee KPI, library folder).
 - Actions: right of the title, `gap-2`, the main action last
   (`Button` default variant), icon buttons with a `Tooltip`.
-- Don't add bottom padding to the page root; the layout gives `pb-6`
+- Don't add bottom padding to the page root; the layout gives `md:pb-8`
   (and room for the tab bar on phones).
-- Same padding on every page: the title row sits 12px below the sheet's
-  top (the sheet's `md:pt-3`), level with the panel's "Kantor"; the sides
-  are the gutter, and the last block ends 24px above the sheet's bottom
-  (the layout's `pb-6` only). No `pb-*` on the last block either (a
+- Same padding on every page: the title row sits 20px below the sheet's
+  top (the sheet's `md:pt-5`); the sides are the gutter, and the last
+  block ends 32px above the sheet's bottom (the layout's `md:pb-8` only);
+  blocks are 20px apart (`gap-5`). No `pb-*` on the last block either (a
   `pb-4` wrapper around the list or grid makes it 40px).
 - A page without a `PageHeader` that fills the sheet (calendar,
-  `data-sheet-fill`) puts its first bar where a title row would (12px down).
+  `data-sheet-fill`) puts its first bar where a title row would: a 36px
+  row 20px down (`lg:pt-5`), clear of the tabs' 24px fade, level with
+  every other page's title.
 
 **Gutter and bleed**
 
-- `--page-gutter`: 1.25rem on phones (never under `--bleed` 0.75rem), 1.5rem
-  (24px, the list | detail panes' edge) from md, minus the scrollbar width
+- `--page-gutter`: 1.25rem on phones (never under `--bleed` 0.75rem), 2rem
+  (32px) from md (sheet-filling pages keep 1.5rem),
+  minus the scrollbar width
   (`--sbw`), set once on `SidebarInset`. Use `gutter-x`; never hard-code
   `px-10` on a page.
-- Bands that overhang (stat strip, tab line) use `bleed gutter-x`:
+- Bands that overhang use `bleed gutter-x` (tabs have no line under
+  them on any page; the stats are a card on the content edge):
   pulled `--bleed` past the content edge, content still on the gutter.
 - Lists, tables, grids, boards, the search field and buttons all sit on
   the content edge, so a view toggle never changes the width. Lists and
@@ -106,9 +124,19 @@ inside it (see overlay.md).
   between parts of one page. `TableSection`: a title over a table
   (`text-sm font-medium`, `pb-1`). `HomeCard` / `Panel`: a block on a card
   surface (see components.md).
-- `StatStrip`: label (`text-sm` muted) over value (`text-stat font-normal
-tabular-nums`, `RollingValue`), side by side `gap-x-10`, `py-4`, no
-  rule below (the table header band separates it), full bleed. Directly under the header or tabs. `aside`
+- A tab's actions (Kunci periode, Buka periode, Tambah slot, + Kompetensi)
+  sit on the right of the tabs row, never beside the stats or above the
+  list: the page wraps its tabs in `TabActionsRow`, the tab renders them
+  in `TabActions` (components/tab-actions.tsx; `StatStrip`'s `aside`
+  goes there on its own). No intro text or filter bar between the tabs
+  and the stats.
+- `StatStrip`: one outlined card (`stat-strip`: card surface, 1px
+  border, `rounded-card`) split into cells (`stat-tile`, `--bleed` sides,
+  `py-3.5`):
+  label (`text-sm` muted) over value (`text-stat font-normal
+  tabular-nums`, `RollingValue`). From lg one row with a light hairline
+  between cells (`divide-border/60`); below, 2–3 columns. `my-4`, bled by
+  `--bleed` so the first label sits on the gutter. Directly under the header or tabs. `aside`
   puts controls on the right (the main action, "process all"); `orEmpty`
   shows the dashed mark for a missing value; a value may be a `Skeleton`.
 - `StatTiles`: the same numbers on cards (`surfaceClassName`), 2–4 columns;
@@ -136,12 +164,30 @@ tabular-nums`, `RollingValue`), side by side `gap-x-10`, `py-4`, no
 
 - The shell comes from the `krty_shell` cookie (`mac` | `windows`), read
   in the layout so the first paint is right.
-- Mac (`useMacChrome()`): no title bar; the top bar is 52px and holds the
-  traffic lights and the sidebar toggle (so `SiteHeader` hides its
-  toggle); chrome is see-through over the window blur; the page sheet
+- Mac (`useMacChrome()`): no title bar and no top strip; the sidebar
+  column's 44px top row (`ShellTopRow`, components/shell-controls.tsx)
+  holds the traffic lights, ◫ ‹ › and + and drags the window (◫ after
+  the lights, ‹ › + at the right edge, in line with the header icons below); the page
+  sheet runs the window's full height, flush with its right edge (square
+  corners there, 14px toward the sidebar); chrome is a translucent wash over the window blur (80% light, lightened
+  with white; dark 65–80%); the page sheet
   radius is 10px, 6px from the window edge; right sheets and the side
   panel sit 14px from the edges (`DESKTOP_CSS` in the layout). ⌘[ / ⌘]
   go back / forward.
+- Panel folded (md up, web and Mac): no floating sheet. The chrome takes
+  the page's white and the page sits flush on it (no corners, no
+  shadow); a hairline right of the rail, from below the top row, is the
+  only edge. ◫ stays at the same x as when open (web: on the rail's top row; Mac:
+  past the traffic lights); ‹ › + move to the row above the page
+  (`SiteHeader`), beside ◫ in the Mac app. The dark sidebar (Tampilan) folds to white the same way (data-dark-chrome
+  is only on while the panel is open). Folding and
+  opening animate as one, 200ms ease-out (panel width, chrome colour,
+  corners, rail hairline; off with reduced motion). Rules in globals.css
+  (end of file).
+- Tabs bar: no hairline under it; a 24px fade of the sheet's white
+  (linear gradient) that the page scrolls out under (Linear's).
+- Tabs: + sits right after the last tab; with fewer than two tabs (no
+  strip) it's in the controls by ◫ ‹ ›.
 - Windows: keeps the web layout and title bar; `useDesktopShell()` is
   true for things both apps share (theme sync, "open in browser").
 - Branch on these hooks only for chrome; pages look the same everywhere.
@@ -153,7 +199,7 @@ tabular-nums`, `RollingValue`), side by side `gap-x-10`, `py-4`, no
 | < 640 (`sm`)  | Dialogs become bottom sheets; dialog widths apply from `sm:`                                                                            |
 | < 768 (`md`)  | No sidebar, no breadcrumb row; `MobileNav` tab bar; page sheet rounded on top only (`max-md:rounded-t-3xl max-md:pt-2`); gutter 1.25rem |
 | ≥ 1024 (`lg`) | Docked side panels (My notes) leave the flow and float right                                                                            |
-| ≥ 1280 (`xl`) | Gutter 24px (as md)                                                                                                                             |
+| ≥ 1280 (`xl`) | Gutter 32px (as md)                                                                                                                               |
 
 - Phones get a reduced app: the tab bar (today, my tasks, calendar,
   leave) and pages reached from links. Mark desktop-only entries
@@ -176,7 +222,7 @@ tabular-nums`, `RollingValue`), side by side `gap-x-10`, `py-4`, no
 - `px-*` / `mx-auto max-w-*` on a page instead of the gutter.
 - `overflow-y-auto` + `px-5` on a scrolling pane (spacing goes uneven);
   `scroll-pane pane-px-5`.
-- Copying the stat-strip markup (`stat-strip bleed gutter-x …`) into a
+- Copying the stat-strip markup (`stat-strip` + `stat-tile` cells) into a
   page; use `StatStrip`. Copying the page sheet's classes; use `PageSheet`.
 - A sticky page header with `backdrop-blur` (the sheet scrolls under it
   and the blur repaints every frame).
@@ -285,15 +331,16 @@ list column (320px; Tugas 384px) and the detail fill the page sheet edge
 to edge (the sheet's padding taken back, no scrollbar room kept: the
 sheet doesn't scroll, each pane does), a full-height hairline between.
 
-- The list: `SplitPaneHead` (`SplitPaneTitle`: 32px, 12px from the top,
-  14px medium like the sidebar panel's "Kantor", a quiet count, actions
+- The list: `SplitPaneHead` (`SplitPaneTitle`: 36px, 20px from the top
+  from lg, the page title size like `PageHeader`, a quiet count, actions
   right; then search `splitPaneSearchClassName` / filters), then
   `SplitPaneScroll` (ends fade) with rows on `splitPaneItemClassName`
   (the open one filled like the sidebar's active row, focus ring inside).
-- The detail: `SplitPaneDetail`, its own bar first. Below lg the panes
+- The detail: `SplitPaneDetail`, its own bar first (36px row, 20px from
+  the top, level with the list's title). Below lg the panes
   stack; a list whose detail is heavy (Tugas) opens the dialog instead.
 
 The calendar fills the sheet the same way (`sheetFillClassName` +
 `data-sheet-fill`): one bar on top (the toolbar: Timeline / Minggu / Bulan, the
-range, filters, new event; centred on the panel's "Kantor"),
+range, filters, new event; a 36px row 20px down like a title row),
 the grid under it edge to edge with no card. Below lg: the old stack.

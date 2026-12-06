@@ -174,8 +174,8 @@ export function ListGroup({
  * The one table style (docs/ui/table.md, live at /ui). Every list / table:
  * - rows: two heights only. min-h-12 for one line; min-h-14 (`desc`) when
  *   a description runs under the title. gutter-x sides, py-2, text-sm,
- *   gap-x-4 between columns;
- *   no lines between rows: GroupedList's sliding highlight marks the row
+ *   gap-x-4 between columns; a hairline between rows on the text's edges
+ *   (not after the last); GroupedList's sliding highlight marks the row
  *   (hover bg-(--row-hover), selected bg-(--row-selected)).
  * - column labels: the group header's pill (h-10, bg-muted, rounded-row),
  *   text-meta muted; 2px under it + the highlight's 2px inset = the
@@ -188,8 +188,9 @@ export function ListGroup({
 
 // Hover is GroupedList's sliding highlight; rows stay positioned so they
 // paint above it.
+// Rows 48px (56px with a description), a hairline between them, on the text's edges (none after the last row).
 export const listRowClassName =
-  "group/row gutter-x relative flex min-h-12 items-center gap-3 py-2 text-sm"
+  "group/row gutter-x relative flex min-h-12 items-center gap-3 py-2 text-sm after:bg-border/70 after:pointer-events-none after:absolute after:right-(--page-gutter) after:bottom-0 after:left-(--page-gutter) after:h-px last:after:hidden"
 
 /** The taller row: a description under the title (ListRow `desc`). */
 export const listRowDescClassName = "min-h-14"

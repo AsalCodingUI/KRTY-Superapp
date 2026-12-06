@@ -133,8 +133,8 @@ export const MonthView = memo(function MonthView({
                   {...slotProps(day, "day")}
                   className={cx(
                     "flex min-h-[64px] flex-col items-center border-r border-b p-1 sm:min-h-[120px] sm:items-stretch sm:p-1.5 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0",
-                    isToday && "bg-foreground/[0.025]",
-                    "hover:bg-foreground/[0.03] cursor-pointer transition-colors",
+                    isToday && "bg-muted",
+                    "hover:bg-muted cursor-pointer transition-colors",
                   )}
                   onClick={() => handleDaySelect(day, dayEvents)}
                 >

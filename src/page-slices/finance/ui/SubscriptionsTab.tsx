@@ -1,5 +1,6 @@
 "use client"
 
+import { SwitchEnter } from "@/components/switch-enter"
 import { HomeCard, HomeRow } from "@/app/(main)/dashboard/components/home-card"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
@@ -331,80 +332,82 @@ export function SubscriptionsTab({
             </div>
           }
         >
-          {subscriptions.length === 0 ? (
-            <EmptyState
-              placement="inner"
-              icon={<RiWalletLine />}
-              title={t("noSubscriptionsTitle")}
-              description={t("noSubscriptionsHint")}
-              action={{ label: t("addSubscription"), onClick: onAdd }}
-            />
-          ) : view === "list" ? (
-            <div className="flex flex-col">
-              {sorted.map((s) => {
-                const next = nextCharge(s, tomorrow)
-                const ended = !isActive(s, today)
-                const rate = rateOf(s.currency, s.fx_rate, rates)
-                return menu.wrap(
-                  s,
-                  <HomeRow
-                    onClick={() => onEdit(s)}
-                    className={cn(ended && "opacity-60")}
-                    leading={
-                      <ProjectAvatar
-                        id={s.name}
-                        name={s.name}
-                        className="text-micro size-7"
-                      />
-                    }
-                    title={s.name}
-                    subtitle={[
-                      categoryLabel(t, s.category),
-                      t(CYCLE_LABEL[s.cycle]),
-                      ended
-                        ? t("stopped")
-                        : next
-                          ? t("nextOn", {
-                              date: format(next, "d MMM yyyy", {
-                                locale: dateLocale,
-                              }),
-                            })
-                          : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    trailing={
-                      <span className="flex flex-col items-end">
-                        <span>
-                          {s.currency === "IDR"
-                            ? rupiah(s.amount_idr)
-                            : rate
-                              ? rupiah(chargeIdr(s, rates))
-                              : money(s.amount_idr, s.currency)}
-                        </span>
-                        {s.currency !== "IDR" && (
-                          <span className="text-muted-foreground text-xs">
-                            {money(s.amount_idr, s.currency)}
-                            {rate
-                              ? ` · ${t("rateN", { rate: rate.toLocaleString("id-ID") })}`
-                              : ` · ${t("noRate")}`}
+          <SwitchEnter value={view}>
+            {subscriptions.length === 0 ? (
+              <EmptyState
+                placement="inner"
+                icon={<RiWalletLine />}
+                title={t("noSubscriptionsTitle")}
+                description={t("noSubscriptionsHint")}
+                action={{ label: t("addSubscription"), onClick: onAdd }}
+              />
+            ) : view === "list" ? (
+              <div className="flex flex-col">
+                {sorted.map((s) => {
+                  const next = nextCharge(s, tomorrow)
+                  const ended = !isActive(s, today)
+                  const rate = rateOf(s.currency, s.fx_rate, rates)
+                  return menu.wrap(
+                    s,
+                    <HomeRow
+                      onClick={() => onEdit(s)}
+                      className={cn(ended && "opacity-60")}
+                      leading={
+                        <ProjectAvatar
+                          id={s.name}
+                          name={s.name}
+                          className="text-micro size-7"
+                        />
+                      }
+                      title={s.name}
+                      subtitle={[
+                        categoryLabel(t, s.category),
+                        t(CYCLE_LABEL[s.cycle]),
+                        ended
+                          ? t("stopped")
+                          : next
+                            ? t("nextOn", {
+                                date: format(next, "d MMM yyyy", {
+                                  locale: dateLocale,
+                                }),
+                              })
+                            : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      trailing={
+                        <span className="flex flex-col items-end">
+                          <span>
+                            {s.currency === "IDR"
+                              ? rupiah(s.amount_idr)
+                              : rate
+                                ? rupiah(chargeIdr(s, rates))
+                                : money(s.amount_idr, s.currency)}
                           </span>
-                        )}
-                      </span>
-                    }
-                  />,
-                )
-              })}
-            </div>
-          ) : (
-            <MonthGrid
-              month={month}
-              subscriptions={subscriptions}
-              rates={rates}
-              onEdit={onEdit}
-              wrap={menu.wrap}
-            />
-          )}
+                          {s.currency !== "IDR" && (
+                            <span className="text-muted-foreground text-xs">
+                              {money(s.amount_idr, s.currency)}
+                              {rate
+                                ? ` · ${t("rateN", { rate: rate.toLocaleString("id-ID") })}`
+                                : ` · ${t("noRate")}`}
+                            </span>
+                          )}
+                        </span>
+                      }
+                    />,
+                  )
+                })}
+              </div>
+            ) : (
+              <MonthGrid
+                month={month}
+                subscriptions={subscriptions}
+                rates={rates}
+                onEdit={onEdit}
+                wrap={menu.wrap}
+              />
+            )}
+          </SwitchEnter>
         </HomeCard>
 
         <HomeCard title={t("byCategory")}>
@@ -508,7 +511,7 @@ function MonthGrid({
               key={d.toISOString()}
               className={cn(
                 "flex min-h-[96px] flex-col border-r border-b p-1.5 [&:nth-child(7n)]:border-r-0 [&:nth-last-child(-n+7)]:border-b-0",
-                isToday(d) && "bg-foreground/[0.025]",
+                isToday(d) && "bg-muted",
               )}
             >
               <span

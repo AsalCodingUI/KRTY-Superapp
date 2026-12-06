@@ -9,11 +9,12 @@ import { PROJECT_SECTION_KEYS } from "@/components/nav-project"
 import { useT } from "@/shared/i18n/client"
 import { usePathname } from "next/navigation"
 import { useCallback, useMemo } from "react"
-import {
-  TabHistoryButtons,
-  TabStrip,
-  useAppTabsSync,
-} from "@/widgets/app-tabs/ui/AppTabs"
+import { TabStrip, useAppTabsSync } from "@/widgets/app-tabs/ui/AppTabs"
+import { useAppTabs } from "@/widgets/app-tabs/model/tabs-store"
+import { ShellControls } from "@/components/shell-controls"
+import { useMacChrome } from "@/components/desktop-shell"
+import { useSidebar } from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
 import type { TabIcon } from "@/widgets/app-tabs/model/tabs-store"
 
 // Every nav item any role can see (static config, built once).
@@ -60,20 +61,21 @@ function navItemFor(href: string) {
 }
 
 /**
- * The row above the page sheet, on the chrome: ‹ › through the active
- * tab's history, then the tabs (widgets/app-tabs); the active tab is cut
- * from the sheet's color and opens into it. Each tab is named after its
- * page: the last step (section, project trail, or what the page adds with
+ * The row above the page sheet, on the chrome, shown only when there's
+ * something for it: two or more tabs (widgets/app-tabs), or the panel
+ * folded (then it carries the toggle, ← → and +, which otherwise sit at
+ * the top of the sidebar column: shell-controls.tsx). Otherwise the page
+ * sheet runs the window's full height. Each tab is named after its page:
+ * the last step (section, project trail, or what the page adds with
  * useBreadcrumbs). Phones have neither: their tab bar and the page title.
- * The Mac app puts it in its 52pt strip, beside the traffic lights.
+ * It always syncs the active tab's name and icon, shown or not.
  */
-export function SiteHeader({
-  history = true,
-}: {
-  /** ‹ › before the tabs (the Mac app has them by its sidebar toggle). */
-  history?: boolean
-} = {}) {
+export function SiteHeader() {
   const t = useT("nav")
+  const mac = useMacChrome()
+  const { state } = useSidebar()
+  const folded = state === "collapsed"
+  const { tabs } = useAppTabs()
   const section = useSection()
   const pathname = usePathname()
   const projectPath = matchProjectPath(pathname)
@@ -125,20 +127,35 @@ export function SiteHeader({
     [t],
   )
 
+  if (tabs.length < 2 && !folded) return null
   return (
     <header
       data-slot="app-tabs"
-      data-chrome-dark=""
-      className="on-chrome text-foreground flex min-w-0 shrink-0 items-center gap-1 py-1.5 max-md:hidden"
-    >
-      {/* ‹ › lead the tabs (the sidebar toggle is in the sidebar's
-          workspace row; the Mac app's by its traffic lights). */}
-      {history && (
-        <div className="flex items-center pr-1">
-          <TabHistoryButtons />
-        </div>
+      className={cn(
+        // On the sheet's white; the page scrolls below. 44px
+        // (--app-tabs-height).
+        "text-foreground relative z-30 flex h-11 min-w-0 shrink-0 items-center gap-3 px-2 max-md:hidden",
+        // No hairline: a 24px fade of the sheet's white below it, the
+        // page scrolling out under it (Linear's).
+        "after:from-background dark:after:from-surface after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-linear-to-b after:to-transparent",
+        // Folded in the Mac app: the toggle where it sits open, 5.5rem
+        // in, past the traffic lights (rail 52px + 36px).
+        folded && mac && "pl-9",
       )}
-      <TabStrip navIcon={navIcon} describe={describe} />
+    >
+      {/* The whole row drags the window in the Mac app (the shell
+          script's selector; its buttons and tabs still click): with the
+          panel folded there's no other bare chrome to grab. */}
+      <div
+        data-slot="app-topbar"
+        // Chrome, not text: the arrow cursor, nothing to select (as
+        // ShellTopRow).
+        className="flex h-full min-w-0 flex-1 cursor-default items-center gap-3 select-none"
+      >
+        {/* On the web the toggle stays on the rail (ShellTopRow). */}
+        {folded && <ShellControls trigger={mac} />}
+        {tabs.length > 1 && <TabStrip navIcon={navIcon} describe={describe} />}
+      </div>
     </header>
   )
 }

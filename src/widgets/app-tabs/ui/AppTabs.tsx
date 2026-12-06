@@ -338,7 +338,7 @@ export function TabHistoryButtons({
         <Button
           variant="ghost"
           size={compact ? "icon-xs" : "icon-sm"}
-          className="text-foreground/55 hover:bg-chrome-hover hover:text-foreground [&_svg]:size-4"
+          className="text-chrome-muted [&_svg]:blend-ink hover:bg-chrome-hover hover:text-foreground [&_svg]:size-4"
           aria-label={t("tabBack")}
           disabled={tab.index <= 0}
           onClick={() => nav.go(-1)}
@@ -350,7 +350,7 @@ export function TabHistoryButtons({
         <Button
           variant="ghost"
           size={compact ? "icon-xs" : "icon-sm"}
-          className="text-foreground/55 hover:bg-chrome-hover hover:text-foreground [&_svg]:size-4"
+          className="text-chrome-muted [&_svg]:blend-ink hover:bg-chrome-hover hover:text-foreground [&_svg]:size-4"
           aria-label={t("tabForward")}
           disabled={tab.index >= tab.stack.length - 1}
           onClick={() => nav.go(1)}
@@ -370,7 +370,30 @@ function useModKey() {
   return mod
 }
 
-/** The tab strip: Main first (no close), then the others, then +. */
+/** + for a new tab (⌘T in the desktop app): beside ‹ › in the shell's
+ *  controls (components/shell-controls.tsx), not after the tabs. */
+export function TabNewButton() {
+  const t = useT("shell")
+  const nav = useTabNavigation()
+  const desktop = useDesktopShell()
+  const mod = useModKey()
+  return (
+    <ShortcutTip label={t("tabNew")} keys={desktop ? `${mod}T` : undefined}>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("tabNew")}
+        className="text-chrome-muted [&_svg]:blend-ink hover:bg-chrome-hover hover:text-foreground shrink-0 [&_svg]:size-4"
+        onClick={() => nav.newTab()}
+      >
+        <Plus />
+      </Button>
+    </ShortcutTip>
+  )
+}
+
+/** The tab strip: Main first (no close), then the others, then +
+ *  (TabNewButton; with no strip it's in the shell's controls). */
 export function TabStrip({
   navIcon,
   describe,
@@ -386,7 +409,6 @@ export function TabStrip({
   const router = useRouter()
   const currentUrl = useCurrentUrl()
   const desktop = useDesktopShell()
-  const mod = useModKey()
   // Only the active tab's name is known for sure; others keep the last one.
   const activeRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -454,18 +476,8 @@ export function TabStrip({
           </ContextTarget>
         ))}
       </div>
-      <ShortcutTip label={t("tabNew")} keys={desktop ? `${mod}T` : undefined}>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t("tabNew")}
-          // 14px like the tabs' icons and ‹ ›.
-          className="text-muted-foreground hover:bg-chrome-hover shrink-0 [&_svg]:size-3.5"
-          onClick={() => nav.newTab()}
-        >
-          <Plus />
-        </Button>
-      </ShortcutTip>
+      {/* + right after the last tab (a browser's). */}
+      <TabNewButton />
     </div>
   )
 }
@@ -533,15 +545,15 @@ function TabItem({
         }
       }}
       className={cn(
-        "group/tab text-sm rounded-[8px] relative flex h-8 min-w-0 shrink-0 cursor-default items-center gap-1.5 pl-3 transition-colors select-none",
-        // One tab: as wide as its name; several share the room.
-        onlyOne ? "max-w-56 pr-3" : "w-44 max-w-44 pr-1",
-        main && !onlyOne && "pr-3",
-        // The active tab: a flat pill (no outline or shadow); the others
-        // plain text on the chrome.
+        "group/tab text-meta rounded-[8px] relative flex h-7 min-w-0 shrink-0 cursor-default items-center gap-1.5 pl-2.5 transition-colors select-none",
+        // As wide as its name, up to 176px (the name truncates).
+        "max-w-44",
+        main || onlyOne ? "pr-2.5" : "pr-1",
+        // On the sheet's white: the active tab a soft gray pill, the
+        // others muted text.
         active
-          ? "bg-chrome-active text-foreground"
-          : "text-chrome-label hover:text-foreground [@media(hover:hover)]:hover:bg-chrome-hover",
+          ? "bg-muted text-foreground font-medium"
+          : "text-muted-foreground hover:text-foreground [@media(hover:hover)]:hover:bg-accent",
       )}
     >
       {loading ? (

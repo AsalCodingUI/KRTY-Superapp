@@ -226,7 +226,7 @@ function Sidebar({
   side?: "left" | "right"
   variant?: "sidebar" | "floating" | "inset"
   collapsible?: "offcanvas" | "icon" | "none"
-  /** In the flow (inside the page sheet), not fixed to the window: it
+  /** In the flow (the sidebar column), not fixed to the window: it
    * folds to nothing (its width animates; the contents keep theirs). */
   inline?: boolean
 }) {
@@ -300,9 +300,9 @@ function Sidebar({
           <div
             data-sidebar="sidebar"
             data-slot="sidebar-inner"
-            // A hairline between it and the page, as between list and
-            // detail. Its fill is the sheet's (90% white, page-sheet.tsx).
-            className="border-border flex h-full w-(--sidebar-width) flex-col border-r"
+            // On the chrome beside the page sheet: no fill or line of its
+            // own (the sheet's edge separates them).
+            className="flex h-full w-(--sidebar-width) flex-col"
           >
             {children}
           </div>
@@ -451,18 +451,16 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"div">) {
       onPointerDown={onPointerDown}
       onDoubleClick={() => setWidth(null)}
       className={cn(
-        // A wide, invisible grab area; on hover a hairline (inset like the
-        // page sheet) fades in. Both are ink blended
-        // into the chrome (darken / lighten), so they carry the tint.
+        // A wide, invisible grab area on the panel's edge; no line. On
+        // hover a short rounded grip (4 × 32px) fades in, centred on the
+        // edge, a little darker while dragging. Ink blended into the
+        // chrome (darken / lighten), so it carries the tint.
         "absolute inset-y-0 right-0 z-20 hidden w-3 cursor-col-resize md:block",
-        // In the page sheet: centred on the panel's hairline (z over the
-        // page), the line its full height, so hovering darkens the edge
-        // itself instead of drawing a second line beside it.
-        "group-data-[inline=true]:-right-[5.5px] group-data-[inline=true]:z-30 group-data-[inline=true]:before:inset-y-0",
-        "before:bg-foreground/0 before:absolute before:inset-y-3 before:left-1/2 before:w-px before:-translate-x-1/2 before:rounded-full before:mix-blend-darken before:transition-colors before:duration-200 dark:before:mix-blend-lighten",
-        // No grip pill: the hairline alone darkens (the cursor says resize).
-        "hover:before:bg-foreground/12",
-        "group-data-[resizing=true]/sidebar-wrapper:before:bg-foreground/15",
+        // In the page sheet: centred on the panel's edge, over the page.
+        "group-data-[inline=true]:-right-[5.5px] group-data-[inline=true]:z-30",
+        "before:bg-foreground/0 before:absolute before:top-1/2 before:left-1/2 before:h-8 before:w-1 before:-translate-x-1/2 before:-translate-y-1/2 before:rounded-full before:mix-blend-darken before:transition-colors before:duration-200 dark:before:mix-blend-lighten",
+        "hover:before:bg-foreground/15",
+        "group-data-[resizing=true]/sidebar-wrapper:before:bg-foreground/25",
         className,
       )}
       {...props}
@@ -823,7 +821,7 @@ function SidebarMenuSubItem({
       data-slot="sidebar-menu-sub-item"
       data-sidebar="menu-sub-item"
       className={cn(
-        "group/menu-sub-item relative pt-0.5 pl-5 before:absolute before:top-0 before:left-0 before:h-[calc(50%+1px)] before:w-3 before:border-b before:border-border after:absolute after:inset-y-0 after:left-0 after:border-l after:border-border last:before:rounded-bl-row last:before:border-l last:after:hidden",
+        "group/menu-sub-item relative pt-0.5 pl-5 before:absolute before:top-0 before:left-0 before:h-[calc(50%+1px)] before:w-3 before:border-b before:border-chrome-border after:absolute after:inset-y-0 after:left-0 after:border-l after:border-chrome-border last:before:rounded-bl-row last:before:border-l last:after:hidden",
         className,
       )}
       {...props}

@@ -4,6 +4,7 @@ import { compressImage } from "@/shared/lib/compress-image"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { FileField } from "@/components/file-field"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import {
   GroupedList,
   listRowClassName,
@@ -99,6 +100,8 @@ export function InvoiceSettingsDialog({
 }) {
   const t = useT("invoices")
   const [tab, setTab] = useState<"methods" | "studio">(initialTab)
+  // The tab's page settles in on switch (switch-enter.tsx).
+  const paneRef = useSwitchEnter(tab)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[min(46rem,90svh)] flex-col sm:max-w-2xl sm:has-[[data-wide]]:max-w-5xl">
@@ -118,7 +121,10 @@ export function InvoiceSettingsDialog({
             { value: "studio", label: t("tabStudio") },
           ]}
         />
-        <div className="scroll-pane scroll-pane-bleed-1 min-h-0 flex-1 pb-1">
+        <div
+          ref={paneRef}
+          className="scroll-pane scroll-pane-bleed-1 min-h-0 flex-1 pb-1"
+        >
           {open &&
             (tab === "methods" ? (
               <MethodsTab

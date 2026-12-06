@@ -45,7 +45,7 @@ default 106, secondary 20, destructive 13, link 1.
 
 | Variant             | For                                                                                                                     |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `default`           | The one primary action of a page, dialog or card (Save, Create, Upload). One per area.                                  |
+| `default`           | The one primary action of a page, dialog or card (Save, Create, Upload). One per area. Ink fill (black; white in dark), not blue (2026-12-05). |
 | `outline`           | Every other action next to it (Cancel, Export, Filter). The default "secondary" button.                                 |
 | `ghost`             | Quiet actions: icon buttons in rows, cards, headers, toolbars; "add another" links in forms.                            |
 | `secondary`         | A button sitting on a field (FileField's "Pilih file") or a pressed toggle (`aria-pressed`). Not a second outline.      |

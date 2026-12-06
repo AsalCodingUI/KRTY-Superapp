@@ -73,8 +73,15 @@ page).
 
 - One ease: `ease-out` in classes, `[0.23, 1, 0.32, 1]` in `m.*`
   transitions. Three durations: 150 / 200 / 300ms. Data fills 600ms.
-- A bare `transition-*` uses Tailwind's weak default curve: always add
-  `ease-out` (and a duration when it isn't 150ms).
+- A bare `transition-*` gets the one curve too
+  (`--default-transition-timing-function: var(--ease-out)` in
+  `globals.css`) and 150ms; add a duration when it isn't 150ms.
+- Popups (popover, menu, select, context menu, editor slash / mention
+  menus, lightbox) open with fade + `zoom-in-96`, 150ms; dialogs fade +
+  `zoom-in-96`, 200ms; tooltips `zoom-in-97`, 150ms.
+- Disclosure chevrons (lists, nav, tree, accordion, editor toggle):
+  `transition-transform duration-200 ease-out motion-reduce:transition-none`,
+  and what they reveal sits in `Collapse` (never `{open && …}`).
 - Exit is as fast as or faster than enter (DataTable: in 200ms, out 160ms).
 - No springs, except the two shared-layout glides that already exist
   (`floating-tab-bar.tsx` `TAB_SPRING`, `BriefForm.tsx` `GLIDE`) and the
@@ -108,6 +115,19 @@ page).
   (`Spinner`, `Skeleton`). Canvas / frame loops stop when offscreen or
   the tab is hidden (`GradientASCII`: IntersectionObserver +
   `visibilitychange`) and hold `still` after their intro.
+- `Skeleton` shimmers (`skeleton-shimmer` in `globals.css`: a soft sweep,
+  1.6s, off for reduced motion), not `animate-pulse`. Use `Skeleton`,
+  never your own pulsing box.
+- Page changes: between workspaces the page slides (`WorkspaceTransition`);
+  inside one, the new page settles in (4px rise + fade, 200ms, Web
+  Animations, no fill). Pages add no entry animation of their own.
+- Switched content settles in the same way: whatever a tab row,
+  `SegmentedControl` or `ViewToggle` swaps (table ↔ list, Bulan ↔ Minggu,
+  a dialog's tabs) goes in `<SwitchEnter value={…}>`, or takes
+  `useSwitchEnter(value)` as a ref on its existing wrapper
+  (`components/switch-enter.tsx`). Never on first render, nothing
+  remounts. `TabsContent` does it by itself. A control that only sets a
+  value (theme, language, status) gets nothing.
 - Motion features load lazily; import `m` from `motion/react`, not
   `motion` (that pulls the full bundle).
 
@@ -136,6 +156,19 @@ page).
 - `animate-ping` / `animate-bounce` / `animate-pulse` left running on
   something that isn't loading.
 - `motion.div` (use `m.div`).
+
+## Mac app and Safari (WebKit)
+
+macOS 27.3 beta (26C5056a) offsets composited layers when they come and
+go (globals.css, `@supports (font: -apple-system-body)`): there,
+transform, opacity and filter transitions and keyframe animations are off
+and `m.*` runs with `reducedMotion="always"`. What still moves: colour,
+border, shadow, width, radius and grid rows (so `Collapse` still opens
+smoothly; chevrons and popups snap). The switch is `WEBKIT_STILL` in
+`src/shared/lib/motion.ts` (on: MotionProvider marks
+`:root[data-webkit-still]`, which the CSS keys on). **Off since
+2026-12-05** to see whether the bug still shows; blend modes stay off in
+WebKit either way.
 
 ## Not motion (keep their own)
 

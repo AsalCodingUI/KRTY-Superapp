@@ -511,7 +511,7 @@ function SheetScores({
             </span>
             <RatingChip score={value} />
           </div>
-          <div className="bg-foreground/8 h-1 overflow-hidden rounded-full">
+          <div className="bg-accent h-1 overflow-hidden rounded-full">
             {value !== null && (
               <div
                 className="bar-grow bg-blue-9 h-full rounded-full"

@@ -26,7 +26,7 @@ export function WikiPageCard({
     <WikiPageTarget page={page}>
       <PrefetchLink
         href={wikiHref(page)}
-        className="rounded-card border-border bg-background dark:bg-surface hover:border-foreground/15 group/card flex min-w-0 flex-col overflow-hidden border transition-colors"
+        className="rounded-card border-border bg-background dark:bg-surface hover:border-field-border-hover group/card flex min-w-0 flex-col overflow-hidden border transition-colors"
       >
         <div className="bg-muted relative h-16 shrink-0 overflow-hidden">
           {page.cover && (

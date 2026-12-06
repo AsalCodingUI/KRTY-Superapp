@@ -3,6 +3,7 @@
 import { EmptyState } from "@/components/empty-state"
 import { ProjectAvatar } from "@/components/project-avatar"
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -144,6 +145,8 @@ function SearchPanel({
 
   const [query, setQuery] = useState(initialQuery)
   const [scope, setScope] = useState<SearchScope>("all")
+  // A new scope settles the results in (switch-enter.tsx).
+  const resultsRef = useSwitchEnter(scope)
   const [recent] = useState(readRecent)
   const debounced = useDebounced(query)
   const trimmed = query.trim()
@@ -293,7 +296,10 @@ function SearchPanel({
         />
       </div>
 
-      <CommandList className="max-h-none min-h-0 flex-1 scroll-py-2 p-2">
+      <CommandList
+        ref={resultsRef}
+        className="max-h-none min-h-0 flex-1 scroll-py-2 p-2"
+      >
         {showRecent && (
           <CommandGroup heading={t("searchRecent")}>
             {recentHits.map((hit) => (

@@ -1,5 +1,6 @@
 "use client"
 
+import { useSwitchEnter } from "@/components/switch-enter"
 import { projectHref } from "@/shared/lib/url-params"
 import {
   HomeCard,
@@ -322,7 +323,7 @@ function OpenInvoices({
     {
       key: "notYet",
       label: t("notDue"),
-      color: "bg-muted-foreground/50",
+      color: "bg-tertiary-foreground",
       items: open.filter((i) => lateBy(i) <= 0),
     },
   ].map((b) => ({
@@ -472,6 +473,7 @@ function MoneyReceived({
   const t = useT("finance")
   const locale = useLocale()
   const [by, setBy] = useState<"client" | "project">("client")
+  const rowsRef = useSwitchEnter(by)
   const rows = useMemo(() => {
     const totals = new Map<string, number>()
     for (const inv of invoices) {
@@ -520,7 +522,7 @@ function MoneyReceived({
             label={rupiahShort(received, locale)}
             sublabel={t("percentIn", { n: pct(received) })}
           />
-          <div className="flex flex-col">
+          <div ref={rowsRef} className="flex flex-col">
             {rows.map(([name, value], i) => (
               <HomeRow
                 key={name}

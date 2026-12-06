@@ -32,7 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { cn } from "@/lib/utils"
-import { TAB_ENTER } from "@/shared/hooks/useTabSwitched"
+import { useSwitchEnter } from "@/components/switch-enter"
 import {
   Dialog,
   DialogContent,
@@ -364,6 +364,7 @@ export function ProjectLibrary({ projectId }: { projectId: string }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [uploading, setUploading] = useState(0)
   const [view, setView] = useViewMode("project-library", "grid")
+  const viewRef = useSwitchEnter(view)
   const [naming, setNaming] = useState<{
     folder?: FolderRow
     name: string
@@ -1031,10 +1032,10 @@ export function ProjectLibrary({ projectId }: { projectId: string }) {
           </>
         }
       />
-      {/* Re-keyed on grid ↔ list so the swap settles in. */}
-      <div key={view} className={cn(TAB_ENTER, "flex flex-col gap-5")}>
+      {/* Grid ↔ list settles in (switch-enter.tsx). */}
+      <div ref={viewRef} className="flex flex-col gap-5">
         {isLoading ? (
-          <div className="flex justify-center py-12">
+          <div className="flex justify-center py-16">
             <Spinner className="size-6" />
           </div>
         ) : (

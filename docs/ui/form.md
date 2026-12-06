@@ -10,7 +10,7 @@ Form.
 | ------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Text, email, url, number-ish          | `Input`                                                                     | `src/components/ui/input.tsx`                                     |
 | Field with icon / button / suffix     | `InputGroup` + `InputGroupAddon` + `InputGroupInput`                        | `src/components/ui/input-group.tsx`                               |
-| Search box                            | `InputGroup` + `RiSearchLine` addon + `type="search"`                       | same (TeamsPage)                                                  |
+| Search box                            | `InputGroup` + `RiSearchLine` addon + `type="search"` (an outlined pill)    | same (TeamsPage)                                                  |
 | Multi-line text                       | `Textarea` (grows with content)                                             | `src/components/ui/textarea.tsx`                                  |
 | Text with bullets / numbered lists    | `RichTextField`                                                             | `src/components/rich-text-field.tsx`                              |
 | Edit a title in place                 | `InlineText`                                                                | `src/components/inline-text.tsx`                                  |

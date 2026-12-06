@@ -258,7 +258,7 @@ export function FilePreview({
             NO_PREVIEW_TINT[kind],
           )}
         >
-          <span className="text-foreground/45 text-sm">
+          <span className="text-tertiary-foreground text-sm">
             {missing ? (emptyLabel ?? t("noFile")) : t("libNoPreview")}
           </span>
         </div>

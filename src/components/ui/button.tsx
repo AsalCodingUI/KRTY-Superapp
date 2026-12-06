@@ -7,7 +7,10 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        // The main action: the ink (black; white in dark mode), not the
+        // brand blue (blue is for status and links: color.md).
+        default:
+          "bg-foreground text-background hover:bg-foreground/85 aria-expanded:bg-foreground/85",
         outline:
           "border-field-border bg-card text-secondary-foreground hover:border-field-border-hover dark:border-border dark:bg-transparent dark:hover:border-border dark:hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground",
         secondary:

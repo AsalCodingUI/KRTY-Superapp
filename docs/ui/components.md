@@ -94,8 +94,9 @@ Colors come from `--chart-1…5` and the semantic tokens (see color.md).
 
 - Reuse these; don't rebuild a card, avatar, project tile, number roll or
   callout in a page. A missing variant goes into the component (and here).
-- Card surface = `surfaceClassName` (`bg-card border-field-border
-dark:border-border rounded-card border`). `HomeCard` is `surfaceClassName`
+- Card surface = `surfaceClassName` (`bg-card border-border rounded-card
+border`: outlined, not filled; `--radius-card` = radius × 1.8 since
+2026-12-05). `BoardCard` is outlined the same way. `HomeCard` is `surfaceClassName`
   plus `p-surface gap-4` and a 15px title; `Panel` a 44px header bar with a
   border.
 - Avatars: `Avatar size` (`xs` 20px, `sm` 24px, `md` 28px, default 32px,

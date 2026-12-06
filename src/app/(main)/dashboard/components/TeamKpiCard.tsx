@@ -28,7 +28,7 @@ import {
 const BAND: Record<RatingTone, string> = {
   success: "bg-success",
   info: "bg-info",
-  neutral: "bg-foreground/30",
+  neutral: "bg-tertiary-foreground",
   warning: "bg-warning",
   destructive: "bg-destructive",
 }

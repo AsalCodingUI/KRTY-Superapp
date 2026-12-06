@@ -7,6 +7,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Collapse } from "@/components/ui/collapse"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import {
@@ -423,10 +424,10 @@ export function AiActionList({
         <span className="size-4 shrink-0" />
         <span className="flex-1">{t("otherLanguages")}</span>
         <ChevronDown
-          className={cn("size-4 transition-transform", more && "rotate-180")}
+          className={cn("size-4 transition-transform duration-200 ease-out motion-reduce:transition-none", more && "rotate-180")}
         />
       </button>
-      {more && (
+      <Collapse open={more}>
         <div className="grid grid-cols-2 gap-0.5 pb-1 pl-6">
           {AI_LANGUAGES.filter((l) => l.code !== "en" && l.code !== "id").map(
             (l) => (
@@ -444,7 +445,7 @@ export function AiActionList({
             ),
           )}
         </div>
-      )}
+      </Collapse>
       <div className="bg-border my-1 h-px" />
       {TONE_ACTIONS.map((action) => (
         <Row

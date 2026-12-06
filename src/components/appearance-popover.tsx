@@ -88,13 +88,16 @@ export function AppearancePopover({ className }: { className?: string }) {
       >
         <span
           aria-hidden
-          // relative: above the fill layer.
-          className="relative size-3.5 rounded-full"
-          style={{ background: mounted ? tintSwatch(tint) : undefined }}
-        >
-          {/* The swatch's edge, blended too (not a flat gray ring). */}
-          <span className="blend-ink absolute inset-0 rounded-full ring-1 ring-black/15 dark:ring-white/25" />
-        </span>
+          // relative: above the fill layer. No edge ring; neutral (a
+          // near-white swatch) shows as a soft gray dot instead, blended.
+          className={cn(
+            "relative size-3.5 rounded-full",
+            mounted && tint.c === 0 && "bg-foreground/20 blend-ink",
+          )}
+          style={{
+            background: mounted && tint.c > 0 ? tintSwatch(tint) : undefined,
+          }}
+        />
       </PopoverTrigger>
       <PopoverContent
         side="top"
@@ -302,6 +305,9 @@ function TintPad({
         aria-valuenow={tint.h}
         aria-valuetext={`${tint.h}°, ${Math.round(tint.c * 100)}%`}
         onPointerDown={(e) => {
+          // No text selection while dragging (as FillSlider).
+          e.preventDefault()
+          e.currentTarget.focus({ preventScroll: true })
           e.currentTarget.setPointerCapture(e.pointerId)
           pick(e)
         }}

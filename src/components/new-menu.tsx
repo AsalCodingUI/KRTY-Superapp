@@ -50,6 +50,11 @@ export const panelNewButtonClassName = cn(
   "group-data-[collapsible=icon]:blend-ink group-data-[collapsible=icon]:text-chrome-label group-data-[collapsible=icon]:border-transparent dark:group-data-[collapsible=icon]:border-transparent",
 )
 
+/** The panel title row's icon buttons (+, the bell, search): 32px, muted,
+ *  the chrome's hover wash (the bell's own look, Notifications). */
+export const panelIconButtonClassName =
+  "blend-ink rounded-control text-muted-foreground hover:text-foreground hover:bg-chrome-hover aria-expanded:bg-chrome-field aria-expanded:text-foreground flex size-8 shrink-0 items-center justify-center p-0 transition-colors [&_svg]:size-4"
+
 /**
  * "+ Baru" at the sidebar's top: an outline button, opening
  * what you can start from anywhere. Each item opens its page's own form
@@ -58,8 +63,12 @@ export const panelNewButtonClassName = cn(
 export function NewMenu({
   className,
   aside,
+  variant = "button",
 }: {
   className?: string
+  /** "icon": a + in the panel's title row (workspace-style), the menu
+   *  under it at its own width. */
+  variant?: "button" | "icon"
   /** Beside the button (the bell); the menu fills the button and it. */
   aside?: React.ReactNode
 }) {
@@ -99,6 +108,40 @@ export function NewMenu({
   ]
 
   const collapsed = state === "collapsed"
+  if (variant === "icon")
+    return (
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <DropdownMenuTrigger
+                aria-label={t("newMenu")}
+                render={
+                  <Button
+                    variant="ghost"
+                    className={cn(panelIconButtonClassName, className)}
+                  />
+                }
+              />
+            }
+          >
+            <RiAddLine />
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{t("newMenu")}</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="end" sideOffset={4} className="min-w-52">
+          {items.map((item) => (
+            <DropdownMenuItem
+              key={item.label}
+              onClick={() => router.push(item.href)}
+            >
+              <item.icon />
+              {t(item.label)}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
   const trigger = (
     <DropdownMenuTrigger
       aria-label={t("newMenu")}

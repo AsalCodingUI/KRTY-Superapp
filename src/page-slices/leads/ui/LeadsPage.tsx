@@ -112,15 +112,11 @@ export function LeadsPage() {
         />
       ) : (
         <>
-          {builtIn && (
-            <p className="text-muted-foreground text-meta pb-3">
-              {t("builtInNote")}
-            </p>
-          )}
-          {desktop && (
-            <p className="text-muted-foreground text-meta pb-3">
-              {t("alwaysOnHint")}
-            </p>
+          {(builtIn || desktop) && (
+            <div className="text-muted-foreground text-meta mb-4 flex flex-col gap-1">
+              {builtIn && <p>{t("builtInNote")}</p>}
+              {desktop && <p>{t("alwaysOnHint")}</p>}
+            </div>
           )}
           <GroupedList className="text-sm">
             {sites.map((site) => (

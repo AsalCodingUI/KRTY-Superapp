@@ -27,6 +27,7 @@ import { toast } from "sonner"
 import type { InvoiceRecord } from "../invoice/InvoiceEditorDialog"
 import { createClient } from "@/shared/api/supabase/client"
 import { useViewMode, ViewToggle } from "@/components/view-toggle"
+import { SwitchEnter } from "@/components/switch-enter"
 import {
   deriveStatus,
   invoiceTotals,
@@ -456,19 +457,7 @@ export function ProjectInvoices({ projectId }: { projectId: string }) {
           </div>
         }
       />
-      <StatStrip
-        items={[
-          { key: "received", label: t("received"), value: rupiah(received) },
-          { key: "unpaid", label: t("unpaid"), value: rupiah(openAmount) },
-          {
-            key: "open",
-            label: t("filterUnpaid"),
-            value: counts.open,
-          },
-          { key: "paid", label: t("statusPaid"), value: counts.Paid },
-        ]}
-      />
-      <div className="gap-section flex flex-col">
+      <div className="flex flex-col">
         <TabNavigation>
           {FILTERS.map(({ key, label }) => (
             <TabNavigationLink
@@ -482,166 +471,184 @@ export function ProjectInvoices({ projectId }: { projectId: string }) {
             </TabNavigationLink>
           ))}
         </TabNavigation>
-        {isLoading ? (
-          <div className="flex justify-center py-12">
-            <Spinner className="size-6" />
-          </div>
-        ) : visible.length === 0 ? (
-          <div className="list-bleed">
-            <EmptyState
-              title={
-                invoices.length ? t("noInvoicesInFilter") : t("noInvoices")
-              }
-              description={
-                invoices.length ? t("tryOtherFilter") : t("noInvoicesHint")
-              }
-              icon={<RiMoneyDollarCircleLine className="size-5" />}
-              placement="inner"
-            />
-          </div>
-        ) : view === "grid" ? (
-          // Grid like the documents page: the invoice's first page on a card,
-          // status chip on it, actions in ⋯.
-          <div className="grid grid-cols-1 gap-4 pb-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((inv) => {
-              const status = STATUS[inv.status] ?? STATUS.Draft
-              const cur = inv.currency ?? "IDR"
-              return target(
-                inv,
-                <div
-                  role="button"
-                  tabIndex={canManage ? 0 : -1}
-                  onClick={() => openEditor(inv)}
-                  onKeyDown={(e) => e.key === "Enter" && openEditor(inv)}
-                  className={cn(
-                    "group/row focus-visible:ring-focus-ring flex min-w-0 flex-col gap-2 rounded-xl outline-none focus-visible:ring-2",
-                    canManage && "cursor-pointer",
-                  )}
-                >
-                  <InvoiceThumb
-                    data={docData(inv)}
-                    className="ring-border/60 rounded-xl ring-1 transition-[filter] duration-150 group-hover/row:brightness-95"
-                  >
-                    <span className="absolute top-2 left-2">
-                      <Chip className="static flex items-center gap-1.5">
-                        <span
-                          className={cn("size-1.5 rounded-full", status.dot)}
-                        />
-                        {t(status.label)}
-                      </Chip>
-                    </span>
-                    <Chip className="top-2 right-2">{cur}</Chip>
-                  </InvoiceThumb>
-                  <div className="flex min-w-0 items-start gap-2">
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="flex items-baseline justify-between gap-2 text-sm">
-                        <span className="truncate">{inv.invoice_number}</span>
-                        <span className="shrink-0 tabular-nums">
-                          {money(inv.amount_idr, cur)}
-                        </span>
-                      </span>
-                      <span className="text-tertiary-foreground text-meta truncate tabular-nums first-letter:uppercase">
-                        {t("dueOn", { date: day(inv.due_date) })}
-                        {due(inv) && (
-                          <span className={due(inv)!.tone}>
-                            {" · "}
-                            {due(inv)!.label}
-                          </span>
-                        )}
-                      </span>
-                    </div>
-                    <RowMenu label={inv.invoice_number} items={menu(inv)} />
-                  </div>
-                </div>,
-              )
-            })}
-          </div>
-        ) : (
-          <GroupedList hover={canManage}>
-            <div role="table" className="text-sm">
-              <div role="row" className={cn(ROW, listHeaderClassName)}>
-                <span role="columnheader">{t("invoice")}</span>
-                <span role="columnheader">{t("colItems")}</span>
-                <span role="columnheader">{t("dueDate")}</span>
-                <span role="columnheader">{t("status")}</span>
-                <span role="columnheader" className="text-right">
-                  {t("colAmount")}
-                </span>
-                <span />
-              </div>
+        <StatStrip
+          items={[
+            { key: "received", label: t("received"), value: rupiah(received) },
+            { key: "unpaid", label: t("unpaid"), value: rupiah(openAmount) },
+            {
+              key: "open",
+              label: t("filterUnpaid"),
+              value: counts.open,
+            },
+            { key: "paid", label: t("statusPaid"), value: counts.Paid },
+          ]}
+        />
+        <SwitchEnter value={`${filter}:${view}`}>
+          {isLoading ? (
+            <div className="flex justify-center py-16">
+              <Spinner className="size-6" />
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="list-bleed">
+              <EmptyState
+                title={
+                  invoices.length ? t("noInvoicesInFilter") : t("noInvoices")
+                }
+                description={
+                  invoices.length ? t("tryOtherFilter") : t("noInvoicesHint")
+                }
+                icon={<RiMoneyDollarCircleLine className="size-5" />}
+                placement="inner"
+              />
+            </div>
+          ) : view === "grid" ? (
+            // Grid like the documents page: the invoice's first page on a card,
+            // status chip on it, actions in ⋯.
+            <div className="grid grid-cols-1 gap-4 pb-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {visible.map((inv) => {
                 const status = STATUS[inv.status] ?? STATUS.Draft
                 const cur = inv.currency ?? "IDR"
-                const lines = (inv.line_items ?? []) as {
-                  description: string
-                }[]
-                const total = Number(inv.amount_idr) || 0
-                const paid = Number(inv.amount_paid_idr) || 0
-                const late = due(inv)
                 return target(
                   inv,
                   <div
-                    role="row"
-                    data-slot="list-row"
-                    tabIndex={canManage ? 0 : undefined}
+                    role="button"
+                    tabIndex={canManage ? 0 : -1}
                     onClick={() => openEditor(inv)}
                     onKeyDown={(e) => e.key === "Enter" && openEditor(inv)}
                     className={cn(
-                      ROW,
-                      "group/row relative min-h-14 py-2 outline-none",
+                      "group/row focus-visible:ring-focus-ring flex min-w-0 flex-col gap-2 rounded-xl outline-none focus-visible:ring-2",
                       canManage && "cursor-pointer",
                     )}
                   >
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium">
-                        {inv.invoice_number}
+                    <InvoiceThumb
+                      data={docData(inv)}
+                      className="ring-border/60 rounded-xl ring-1 transition-[filter] duration-150 group-hover/row:brightness-95"
+                    >
+                      <span className="absolute top-2 left-2">
+                        <Chip className="static flex items-center gap-1.5">
+                          <span
+                            className={cn("size-1.5 rounded-full", status.dot)}
+                          />
+                          {t(status.label)}
+                        </Chip>
                       </span>
-                      <span className="text-muted-foreground text-xs">
-                        {day(inv.issue_date)}
-                      </span>
-                    </div>
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate">
-                        {lines[0]?.description || "—"}
-                      </span>
-                      {lines.length > 1 && (
-                        <span className="text-muted-foreground text-xs">
-                          {t("moreItems", { n: lines.length - 1 })}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex flex-col text-xs">
-                      <span>{day(inv.due_date)}</span>
-                      {late && <span className={late.tone}>{late.label}</span>}
-                    </div>
-                    <span>
-                      <Badge variant={status.variant}>{t(status.label)}</Badge>
-                    </span>
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="font-medium tabular-nums">
-                        {money(total, cur)}
-                      </span>
-                      {paid > 0 && paid < total && (
-                        <span className="flex items-center gap-1.5">
-                          <span className="bg-muted h-1 w-12 overflow-hidden rounded-full">
-                            <span
-                              className="bg-success block h-full rounded-full"
-                              style={{ width: `${(paid / total) * 100}%` }}
-                            />
-                          </span>
-                          <span className="text-muted-foreground text-xs tabular-nums">
-                            {t("paidAmount", { amount: money(paid, cur) })}
+                      <Chip className="top-2 right-2">{cur}</Chip>
+                    </InvoiceThumb>
+                    <div className="flex min-w-0 items-start gap-2">
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <span className="flex items-baseline justify-between gap-2 text-sm">
+                          <span className="truncate">{inv.invoice_number}</span>
+                          <span className="shrink-0 tabular-nums">
+                            {money(inv.amount_idr, cur)}
                           </span>
                         </span>
-                      )}
+                        <span className="text-tertiary-foreground text-meta truncate tabular-nums first-letter:uppercase">
+                          {t("dueOn", { date: day(inv.due_date) })}
+                          {due(inv) && (
+                            <span className={due(inv)!.tone}>
+                              {" · "}
+                              {due(inv)!.label}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <RowMenu label={inv.invoice_number} items={menu(inv)} />
                     </div>
-                    <RowMenu label={inv.invoice_number} items={menu(inv)} />
                   </div>,
                 )
               })}
             </div>
-          </GroupedList>
-        )}
+          ) : (
+            <GroupedList hover={canManage}>
+              <div role="table" className="text-sm">
+                <div role="row" className={cn(ROW, listHeaderClassName)}>
+                  <span role="columnheader">{t("invoice")}</span>
+                  <span role="columnheader">{t("colItems")}</span>
+                  <span role="columnheader">{t("dueDate")}</span>
+                  <span role="columnheader">{t("status")}</span>
+                  <span role="columnheader" className="text-right">
+                    {t("colAmount")}
+                  </span>
+                  <span />
+                </div>
+                {visible.map((inv) => {
+                  const status = STATUS[inv.status] ?? STATUS.Draft
+                  const cur = inv.currency ?? "IDR"
+                  const lines = (inv.line_items ?? []) as {
+                    description: string
+                  }[]
+                  const total = Number(inv.amount_idr) || 0
+                  const paid = Number(inv.amount_paid_idr) || 0
+                  const late = due(inv)
+                  return target(
+                    inv,
+                    <div
+                      role="row"
+                      data-slot="list-row"
+                      tabIndex={canManage ? 0 : undefined}
+                      onClick={() => openEditor(inv)}
+                      onKeyDown={(e) => e.key === "Enter" && openEditor(inv)}
+                      className={cn(
+                        ROW,
+                        "group/row relative min-h-14 py-2 outline-none",
+                        canManage && "cursor-pointer",
+                      )}
+                    >
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate font-medium">
+                          {inv.invoice_number}
+                        </span>
+                        <span className="text-muted-foreground text-xs">
+                          {day(inv.issue_date)}
+                        </span>
+                      </div>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate">
+                          {lines[0]?.description || "—"}
+                        </span>
+                        {lines.length > 1 && (
+                          <span className="text-muted-foreground text-xs">
+                            {t("moreItems", { n: lines.length - 1 })}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-col text-xs">
+                        <span>{day(inv.due_date)}</span>
+                        {late && (
+                          <span className={late.tone}>{late.label}</span>
+                        )}
+                      </div>
+                      <span>
+                        <Badge variant={status.variant}>
+                          {t(status.label)}
+                        </Badge>
+                      </span>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="font-medium tabular-nums">
+                          {money(total, cur)}
+                        </span>
+                        {paid > 0 && paid < total && (
+                          <span className="flex items-center gap-1.5">
+                            <span className="bg-muted h-1 w-12 overflow-hidden rounded-full">
+                              <span
+                                className="bg-success block h-full rounded-full"
+                                style={{ width: `${(paid / total) * 100}%` }}
+                              />
+                            </span>
+                            <span className="text-muted-foreground text-xs tabular-nums">
+                              {t("paidAmount", { amount: money(paid, cur) })}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <RowMenu label={inv.invoice_number} items={menu(inv)} />
+                    </div>,
+                  )
+                })}
+              </div>
+            </GroupedList>
+          )}
+        </SwitchEnter>
 
         {canManage && (
           <>

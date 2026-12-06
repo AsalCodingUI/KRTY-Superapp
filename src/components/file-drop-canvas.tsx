@@ -193,7 +193,7 @@ export function FileDropCanvas({
               "border-field-border group-focus-visible/drop:border-primary/60 pointer-events-none absolute inset-3 rounded-row border-[1.5px] border-dashed transition-colors duration-200",
               dragging
                 ? "border-primary bg-primary/5"
-                : "group-hover/drop:border-field-border group-hover/drop:bg-foreground/[0.02]",
+                : "group-hover/drop:border-field-border group-hover/drop:bg-muted",
             )}
             aria-hidden
           />

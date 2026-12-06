@@ -94,9 +94,8 @@ export function WikiHomePage() {
   const firstName = profile?.full_name?.split(" ")[0]
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col">
       <PageHeader
-        className="pb-0"
         title={tn("wikiAll")}
         actions={
           <Button onClick={() => void create()} disabled={creating}>
@@ -110,59 +109,61 @@ export function WikiHomePage() {
         }
       />
 
-      <h2 className="text-heading min-h-8 text-center text-2xl font-medium tracking-tight">
-        {hour === null
-          ? null
-          : firstName
-            ? t("greetName", { greet: t(greetingKey(hour)), name: firstName })
-            : t(greetingKey(hour))}
-      </h2>
+      <div className="flex flex-col gap-8">
+        <h2 className="text-heading min-h-8 text-center text-2xl font-medium tracking-tight">
+          {hour === null
+            ? null
+            : firstName
+              ? t("greetName", { greet: t(greetingKey(hour)), name: firstName })
+              : t(greetingKey(hour))}
+        </h2>
 
-      {isLoading ? (
-        <div className="flex justify-center py-16">
-          <Spinner className="size-6" />
-        </div>
-      ) : isError ? (
-        <EmptyState
-          icon={<RiBookClosedLine className="size-5" />}
-          title={t("loadFailed")}
-        />
-      ) : !all.length ? (
-        <EmptyState
-          icon={<RiBookClosedLine className="size-5" />}
-          title={t("empty")}
-          description={t("emptyDesc")}
-        />
-      ) : (
-        <>
-          {recent.length > 0 && (
+        {isLoading ? (
+          <div className="flex justify-center py-16">
+            <Spinner className="size-6" />
+          </div>
+        ) : isError ? (
+          <EmptyState
+            icon={<RiBookClosedLine className="size-5" />}
+            title={t("loadFailed")}
+          />
+        ) : !all.length ? (
+          <EmptyState
+            icon={<RiBookClosedLine className="size-5" />}
+            title={t("empty")}
+            description={t("emptyDesc")}
+          />
+        ) : (
+          <>
+            {recent.length > 0 && (
+              <section className="flex flex-col gap-3">
+                <SectionTitle>{t("recent")}</SectionTitle>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                  {recent.map((page) => (
+                    <WikiPageCard key={page.id} page={page} />
+                  ))}
+                </div>
+              </section>
+            )}
             <section className="flex flex-col gap-3">
-              <SectionTitle>{t("recent")}</SectionTitle>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                {recent.map((page) => (
-                  <WikiPageCard key={page.id} page={page} />
+              <SectionTitle>{t("topPages")}</SectionTitle>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {top.map((page) => (
+                  <WikiPageCard
+                    key={page.id}
+                    page={page}
+                    count={countUnder(all, page.id)}
+                  />
                 ))}
               </div>
             </section>
-          )}
-          <section className="flex flex-col gap-3">
-            <SectionTitle>{t("topPages")}</SectionTitle>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {top.map((page) => (
-                <WikiPageCard
-                  key={page.id}
-                  page={page}
-                  count={countUnder(all, page.id)}
-                />
-              ))}
-            </div>
-          </section>
-          <section className="flex flex-col gap-1">
-            <SectionTitle>{t("lastEdited")}</SectionTitle>
-            <WikiPageRows pages={all} list={edited} />
-          </section>
-        </>
-      )}
+            <section className="flex flex-col gap-1">
+              <SectionTitle>{t("lastEdited")}</SectionTitle>
+              <WikiPageRows pages={all} list={edited} />
+            </section>
+          </>
+        )}
+      </div>
     </div>
   )
 }

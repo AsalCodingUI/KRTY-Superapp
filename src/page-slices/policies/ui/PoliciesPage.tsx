@@ -42,6 +42,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { useViewMode, ViewToggle } from "@/components/view-toggle"
+import { SwitchEnter } from "@/components/switch-enter"
 import { useState } from "react"
 import { format, type Locale } from "date-fns"
 import { useDateLocale, useT } from "@/shared/i18n/client"
@@ -326,7 +327,7 @@ export function PoliciesPage() {
         />
       </InputGroup>
 
-      <div>
+      <SwitchEnter value={`${tab}:${view}`}>
         {isLoading ? (
           <div className="flex justify-center py-16">
             <Spinner className="size-6" />
@@ -387,7 +388,7 @@ export function PoliciesPage() {
             })}
           </GroupedList>
         )}
-      </div>
+      </SwitchEnter>
 
       {openId &&
         (editing ? (

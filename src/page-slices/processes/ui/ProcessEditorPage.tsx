@@ -512,7 +512,7 @@ function StepRow({
               ]}
             >
               <li className="group/task flex items-center gap-2 text-sm">
-                <span className="border-muted-foreground/50 size-3 shrink-0 rounded-full border" />
+                <span className="border-tertiary-foreground size-3 shrink-0 rounded-full border" />
                 <InlineText
                   value={task.title}
                   required

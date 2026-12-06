@@ -25,7 +25,7 @@ const TONE: Record<SplitTone, string> = {
   good: "bg-success",
   warning: "bg-amber-10",
   info: "bg-info",
-  neutral: "bg-foreground/12 dark:bg-white/14",
+  neutral: "bg-input",
 }
 
 /**
@@ -53,7 +53,7 @@ export function AttendanceSplit({
         className="flex h-2.5 w-full gap-0.5"
       >
         {shown.length === 0 ? (
-          <div className="bg-foreground/8 h-full flex-1 rounded-full" />
+          <div className="bg-accent h-full flex-1 rounded-full" />
         ) : (
           shown.map((item) => (
             <Tooltip key={item.key}>

@@ -8,16 +8,12 @@ import { useWorkspaceNav } from "@/components/workspace-nav"
 import { SegmentedControl } from "@/components/segmented-control"
 import type { WorkspaceId } from "@/shared/config/workspaces"
 import { useMacChrome } from "@/components/desktop-shell"
-import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar"
-import { TabHistoryButtons } from "@/widgets/app-tabs/ui/AppTabs"
 import { cn } from "@/lib/utils"
 import { createClient } from "@/shared/api/supabase/client"
 import { useUserProfile } from "@/shared/hooks/useUserProfile"
 import { useT } from "@/shared/i18n/client"
 import { Notifications } from "@/widgets/notifications/ui/Notifications"
 import { PrefetchLink } from "@/components/prefetch-link"
-import { SiteHeader } from "@/components/site-header"
-import { Suspense } from "react"
 
 const ADMIN_CONTACT_LINK = "https://wa.me/6289525418707"
 
@@ -30,10 +26,13 @@ const ADMIN_CONTACT_LINK = "https://wa.me/6289525418707"
 /** The signed-in account's menu (avatar + name). */
 export function AccountMenu({
   row = false,
+  icon = false,
   side = "bottom",
 }: {
   /** The sidebar's bottom row instead of the phone top bar. */
   row?: boolean
+  /** The avatar alone (the rail's bottom). */
+  icon?: boolean
   side?: "bottom" | "top" | "right"
 }) {
   const { profile, userEmail } = useUserProfile()
@@ -46,7 +45,7 @@ export function AccountMenu({
   }
   return (
     <NavUser
-      showName
+      showName={!icon}
       row={row}
       side={side}
       user={{
@@ -62,8 +61,6 @@ export function AccountMenu({
 
 export function AppTopbar() {
   const desktop = useMacChrome()
-  const { state } = useSidebar()
-  const open = state === "expanded"
 
   const account = (
     <div className="flex flex-1 items-center justify-end gap-1">
@@ -72,44 +69,8 @@ export function AppTopbar() {
     </div>
   )
 
-  // In the Mac app: the traffic lights and, beside them, the sidebar
-  // toggle; the rest is in the sidebar.
-  if (desktop)
-    return (
-      <header
-        data-slot="app-topbar"
-        className={cn(
-          // cursor-default + select-none: dragging the window by it shows the
-          // arrow, not a text cursor (and selects nothing).
-          "on-chrome text-foreground relative z-40 flex h-(--app-topbar-height) shrink-0 cursor-default items-center pr-1.5 select-none",
-        )}
-        data-chrome-dark=""
-      >
-        {/* ChatGPT-style: past the traffic lights ← → and the toggle, over
-            the rail and the panel; the tabs start where the page sheet
-            does (the panel folded, right after ‹ ›). One row, centred in
-            the 52pt bar like the lights. */}
-        <div
-          className={cn(
-            "flex shrink-0 items-center gap-1.5 pl-[5.5rem] transition-[width] duration-200 ease-out group-data-[resizing=true]/sidebar-wrapper:transition-none motion-reduce:transition-none",
-            open
-              ? "w-[calc(var(--sidebar-width-icon)+var(--sidebar-width))]"
-              : // Folded: the tabs follow 6px on, as the buttons do.
-                "pr-1.5",
-          )}
-        >
-          {/* ChatGPT's order: ← → then the sidebar toggle. */}
-          <TabHistoryButtons />
-          <SidebarTrigger className="text-foreground/55" />
-        </div>
-        <div className="flex min-w-0 flex-1 items-center">
-          <Suspense>
-            <SiteHeader history={false} />
-          </Suspense>
-        </div>
-      </header>
-    )
-
+  // In the Mac app from md up the sidebar column's top row has the
+  // traffic lights and the controls (shell-controls.tsx).
   return (
     // No fill of its own: the chrome behind it shows through, so the page
     // sheet's shadow isn't cut off along the bar's bottom edge.
@@ -117,6 +78,8 @@ export function AppTopbar() {
       data-slot="app-topbar"
       className={cn(
         "on-chrome text-foreground relative z-40 flex h-(--app-topbar-height) shrink-0 items-center gap-4 px-4 md:hidden",
+        // A narrow Mac window: past the traffic lights.
+        desktop && "pl-[5.5rem]",
       )}
       data-chrome-dark=""
     >

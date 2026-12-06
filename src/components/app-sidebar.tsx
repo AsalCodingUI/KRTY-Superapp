@@ -3,7 +3,6 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { siteConfig } from "@/app/siteConfig"
-import { useMacChrome } from "@/components/desktop-shell"
 import { AppIcon } from "@/components/app-icon"
 import { AppearancePopover } from "@/components/appearance-popover"
 import { AccountMenu, WorkspaceTabs } from "@/components/app-topbar"
@@ -39,7 +38,6 @@ import {
   SidebarMenuSkeleton,
   SidebarCompact,
   SidebarRail,
-  SidebarTrigger,
   useSidebar,
   SidebarHeader,
 } from "@/components/ui/sidebar"
@@ -116,6 +114,15 @@ function useClosedSections() {
   return [closed, toggle] as const
 }
 
+/** A group's muted label in the panel, where row labels start. */
+function PanelLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <SidebarGroupLabel className="text-muted-foreground blend-ink mx-3 mb-0.5 pl-3 font-normal">
+      {children}
+    </SidebarGroupLabel>
+  )
+}
+
 /**
  * A titled list that folds, Obvious-style ("⌃ Recent"): a muted label with
  * the chevron before it; the label is the toggle. Always open while the
@@ -146,7 +153,7 @@ function NavSection({
         className="blend-ink text-muted-foreground hover:text-foreground mx-3 mb-0.5 cursor-pointer justify-start gap-2 pl-3 text-left font-normal transition-colors"
       >
         <ChevronDown
-          className={cn("size-3! transition-transform", open && "rotate-180")}
+          className={cn("size-3! transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-180")}
         />
         {label}
       </SidebarGroupLabel>
@@ -257,26 +264,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     [active, toNav],
   )
   const topNav = React.useMemo(() => topItems.map(toNav), [topItems, toNav])
-  // Cari first.
-  const topSlots = React.useMemo(() => ({ 0: <GlobalSearch /> }), [])
 
-  const newMenu = (
-    <NewMenu
-      // The bell in an outlined circle, like Obvious's search button.
-      // Collapsed (the rail), no line: plain icons like the rows under them.
-      aside={
-        <Notifications
-          variant="icon"
-          className="border-border size-8 shrink-0 rounded-full border group-data-[collapsible=icon]:border-transparent"
-        />
-      }
-    />
-  )
-  // Cari, then the pages that are always there (Beranda, Kalender, Tugas
-  // saya). The group's own padding off: the column sets the edge.
+  // The pages that are always there (Beranda, Kalender, Tugas saya;
+  // search is the title row's magnifier). The group's own padding off:
+  // the column sets the edge.
   const topBlock = (
     <div className="[&>[data-sidebar=group]]:py-0">
-      <NavMain items={topNav} slots={topSlots} />
+      <NavMain items={topNav} />
     </div>
   )
   // The open workspace's pages; in Project, then the active projects,
@@ -308,8 +302,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     </div>
   ) : (
     <>
-      <div className="[&>[data-sidebar=group]]:py-0">
-        <NavMain items={navItems} />
+      {/* Its pages under a muted label (workspace-style groups). */}
+      <div className="flex flex-col">
+        <PanelLabel>{t("sectionManage")}</PanelLabel>
+        <div className="[&>[data-sidebar=group]]:py-0">
+          <NavMain items={navItems} />
+        </div>
       </div>
       {active?.id === "project" && projectTree.length > 0 && (
         <NavSection
@@ -358,12 +356,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     </SidebarGroup>
   )
 
-  // The panel's title row: the open workspace (the rail picks it; the
-  // toggle is on the rail, or by the Mac app's traffic lights). On phones
-  // the studio's mark and name, there's no rail there. mb-2: 12px to +
-  // Baru.
+  // The panel's title row: the open workspace (14px medium), its
+  // actions as icons on the right (+ new, the bell, search ⌘K). On
+  // phones the studio's mark and name, there's no rail there.
   const titleRow = (
-    <div className="mb-2 flex h-8 min-w-0 items-center gap-2.5">
+    <div className="mb-2 flex h-8 min-w-0 items-center gap-0.5">
       {isMobile ? (
         <PrefetchLink
           href={siteConfig.baseLinks.dashboard}
@@ -381,9 +378,16 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </PrefetchLink>
       ) : (
         // pl-2.5: where the rows' icons start.
-        <span className="text-foreground min-w-0 flex-1 truncate pl-2.5 text-sm font-medium">
+        <span className="text-foreground blend-ink min-w-0 flex-1 truncate pl-2.5 text-sm font-medium">
           {active ? t(active.name) : null}
         </span>
+      )}
+      {!ownPanel && (
+        <>
+          <NewMenu variant="icon" />
+          <Notifications variant="icon" />
+          <GlobalSearch variant="icon" />
+        </>
       )}
     </div>
   )
@@ -406,10 +410,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         {/* Leads, the wiki and Password are their own: no + Baru,
             search or top pages (the wiki: its + Halaman baru). */}
         {!ownPanel && (
-          <>
-            <div className="mb-2">{newMenu}</div>
-            <div className="-mx-3">{topBlock}</div>
-          </>
+          <div className="-mx-3">{topBlock}</div>
         )}
         {wikiOpen && <WikiNewButton />}
         {/* Phones: Kantor | Project as tabs (the rail is md up). */}
@@ -421,7 +422,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       </SidebarContent>
       {/* Cards above the footer: app update, what's new, the Mac app. */}
       <SidebarNotices />
-      {footer}
+      {/* From md up the account, Yang baru and Settings are on the rail. */}
+      {isMobile && footer}
     </>
   )
 
@@ -441,7 +443,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   // page beside it; the rail (AppRail) stays on the chrome. Collapsing
   // folds the panel away.
   return (
-    <Sidebar inline className="on-chrome" {...props}>
+    <Sidebar inline className="on-chrome" data-chrome-dark="" {...props}>
       <SidebarRail />
       {panel}
     </Sidebar>
@@ -454,43 +456,110 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
  * else is in the panel inside the sheet.
  */
 export function AppRail() {
-  const desktop = useMacChrome()
   return (
     <SidebarCompact
       data-chrome-dark=""
       className={cn(
         "on-chrome hidden w-(--sidebar-width-icon) shrink-0 flex-col pb-1.5 md:flex",
-        // pt-1: the toggle's 36px button centres on the tab row beside it
-        // (44px: 4 + 18 = 22). In the Mac app, the top strip is above it.
-        "pt-1",
+        // The first circle centred on the panel's title row (56–88px).
+        "pt-2.5",
       )}
     >
-      {/* Where the mark was: the toggle, its 40px row centred on the tab
-          row beside it (44px). The Mac app has its toggle by the traffic
-          lights instead. */}
-      {!desktop && (
-        <div className="flex justify-center">
-          <SidebarTrigger className="text-foreground/55 hover:bg-chrome-hover size-9 rounded-[8px] [&_svg]:size-4" />
-        </div>
-      )}
-      {/* 12px under the toggle, the sidebar's block gap: the mark, then
-          the workspaces, one column. */}
-      <div className={desktop ? undefined : "mt-3"}>
-        <WorkspaceRail />
-      </div>
+      {/* The workspaces (the toggle is in the column's top row,
+          shell-controls.tsx). */}
+      <WorkspaceRail />
       <div className="flex-1" />
-      {/* Theme and the chrome's color (light / dark / system, tint); its
-          bottom on the sheet's. */}
-      <div className="flex justify-center">
-        <AppearancePopover className="blend-ink size-9 rounded-[8px]" />
-      </div>
+      <RailFooter />
     </SidebarCompact>
   )
 }
 
+/** A 36px icon on the rail, as the workspaces': secondary ink, a faint
+ *  fill on hover and while its page is open. */
+function RailIcon({
+  label,
+  active,
+  dot,
+  render,
+  onClick,
+  children,
+}: {
+  label: string
+  active?: boolean
+  dot?: boolean
+  render?: React.ReactElement
+  onClick?: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <SidebarMenuButton
+            aria-label={label}
+            isActive={active}
+            render={render}
+            onClick={onClick}
+            className="not-data-active:text-chrome-muted not-data-active:[&_svg]:blend-ink data-active:bg-chrome-selected data-active:text-foreground hover:bg-chrome-hover relative size-9! shrink-0 justify-center rounded-[8px] p-0! group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-0! [&_svg]:size-4"
+          />
+        }
+      >
+        {children}
+        {dot && (
+          <span
+            aria-hidden
+            className="bg-primary absolute top-1 right-1 size-1.5 rounded-full"
+          />
+        )}
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 /**
- * The workspaces, alone on the rail: picking one shows its pages in the panel (opening the panel when it's
- * hidden); the one shown is filled. A dot when one has something new.
+ * The rail's bottom (md up; phones keep them in the sheet's footer):
+ * Yang baru (a dot while there's something unseen), Settings, the theme
+ * and the chrome's color, then the account (Codex's rail).
+ */
+function RailFooter() {
+  const pathname = usePathname()
+  const t = useT("nav")
+  const tPrefs = useT("prefs")
+  const { count: whatsNewUnseen } = useWhatsNewUnseen()
+  return (
+    // A plain column (its buttons aren't list items).
+    <div className="flex flex-col items-center gap-1">
+      <RailIcon
+        label={t("whatsNew")}
+        active={matchesRoute(pathname, siteConfig.baseLinks.whatsNew)}
+        dot={whatsNewUnseen > 0}
+        render={<PrefetchLink href={siteConfig.baseLinks.whatsNew} />}
+      >
+        <Sparkles />
+      </RailIcon>
+      <RailIcon
+        label={tPrefs("title")}
+        onClick={() => {
+          // Settings opens over the current page (?settings=…).
+          const url = new URL(window.location.href)
+          url.searchParams.set("settings", "general")
+          replaceUrl(`${url.pathname}${url.search}`)
+        }}
+      >
+        <Settings />
+      </RailIcon>
+      <AppearancePopover className="blend-ink size-9 rounded-[8px]" />
+      <div className="mt-1">
+        <AccountMenu icon side="right" />
+      </div>
+    </div>
+  )
+}
+
+/**
+ * The workspaces, alone on the rail: picking one shows its pages in the
+ * panel (a folded panel stays folded); the one shown is filled. A dot when one has something new.
  */
 function WorkspaceRail() {
   const { loading, visible, active, select, hasBadge, lastPathOf } =
@@ -518,9 +587,9 @@ function WorkspaceRail() {
           visible.length > 1 &&
           visible.map((ws) => {
             // A panel-less one (Password) is shown while its page is.
-            const shown = ws.direct
-              ? ws.id === active?.id
-              : open && ws.id === active?.id
+            // Folded or not: the panel's state doesn't change which
+            // one is shown.
+            const shown = ws.id === active?.id
             return (
               <SidebarMenuItem key={ws.id}>
                 <SidebarMenuButton
@@ -529,20 +598,21 @@ function WorkspaceRail() {
                   aria-pressed={shown}
                   // Square (a fixed 8px corner: the theme's radius can be a
                   // pill). As ChatGPT's rail: the rest the secondary ink of
-                  // the bar's toggle (55%), the shown one a faint ink fill
-                  // (6%) and its solid icon (activeIcon). 16px icons.
-                  className="not-data-active:text-foreground/55 data-active:bg-foreground/6 data-active:text-foreground relative rounded-[8px] group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-2.5! [&_svg]:size-4"
-                  // The one shown folds the panel away; another shows its
-                  // pages (opening the panel when it's folded).
+                  // the bar's toggle (55%), the shown one the chrome's selected
+                  // fill and its solid icon (activeIcon). 16px icons.
+                  className="not-data-active:text-chrome-muted not-data-active:[&_svg]:blend-ink data-active:bg-chrome-selected data-active:text-foreground relative rounded-[8px] group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:p-2.5! [&_svg]:size-4"
+                  // The one shown folds or opens the panel; another shows
+                  // its pages, the panel left as it is.
                   onClick={() => {
                     if (ws.direct) {
                       const href = ws.items[0]?.href
                       if (href && !shown) router.push(href)
                       return
                     }
-                    if (shown) return setOpen(false)
+                    // The shown one toggles the panel; another keeps it as
+                    // it is (folded stays folded until the toggle).
+                    if (shown) return setOpen(!open)
                     select(ws.id)
-                    if (!open) setOpen(true)
                     // The page follows: where it was left, or its home.
                     const href = ws.id === active?.id ? null : targetOf(ws)
                     if (href && href !== pathname) router.push(href)

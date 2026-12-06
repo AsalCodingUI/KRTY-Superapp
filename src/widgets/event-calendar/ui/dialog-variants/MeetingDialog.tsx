@@ -108,7 +108,7 @@ export function MeetingDialog({
           {event.meetingUrl && <MeetingButton meetingUrl={event.meetingUrl} />}
 
           {/* Date & Time */}
-          <div className="bg-foreground/[0.03] grid grid-cols-2 gap-4 rounded-lg p-4">
+          <div className="bg-muted grid grid-cols-2 gap-4 rounded-lg p-4">
             <div>
               <p className="text-muted-foreground mb-1 text-sm font-medium">
                 {t("dialogStart")}

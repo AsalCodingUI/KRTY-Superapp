@@ -30,7 +30,6 @@ import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { formatPercent } from "@/entities/performance/lib/kpi"
 import {
-  daysLeft,
   latestCloseDay,
   quarterBounds,
   wibDay,
@@ -48,8 +47,8 @@ import { BarChart3, Copy, Eye, Play } from "@/components/icons"
 import { useRouter } from "next/navigation"
 import { isQuarter, periodLabel } from "../kpi/period"
 import { GridGroup, ListColumns, PersonCell } from "../list"
+import { TabActions } from "@/components/tab-actions"
 import { StatStrip } from "@/components/stat-strip"
-import { CycleStatusBadge, useCycleRange } from "./cycle-status"
 import { ReviewResult } from "./ReviewResult"
 import { initials } from "@/shared/lib/initials"
 
@@ -135,7 +134,6 @@ export function ReviewMonitoring({ period }: { period: string }) {
   const tm = useT("ctxmenu")
   const router = useRouter()
   const dateLocale = useDateLocale()
-  const cycleRange = useCycleRange()
   const queryClient = useQueryClient()
   const quarter = isQuarter(period)
   const { data, isLoading } = useQuery({
@@ -329,35 +327,8 @@ export function ReviewMonitoring({ period }: { period: string }) {
 
   return (
     <div className="flex flex-col">
-      {/* The period: what it is and when it runs, with its controls. */}
-      <div className="bleed gutter-x border-border flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b py-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <h2 className="text-heading text-title font-medium">
-              {t("periodOf", { period: periodLabel(period, t) })}
-            </h2>
-            {cycle && <CycleStatusBadge status={cycle.status} />}
-          </div>
-          <p className="text-muted-foreground text-sm">
-            {cycle ? (
-              <>
-                <span className="tabular-nums">{cycleRange(cycle)}</span>
-                {cycle.status === "running" && (
-                  <>
-                    {" · "}
-                    {daysLeft(cycle.end_date) === 0
-                      ? t("cycleClosesToday")
-                      : t("cycleDaysLeft", { n: daysLeft(cycle.end_date) })}
-                  </>
-                )}
-              </>
-            ) : (
-              t("cycleNotOpened")
-            )}
-            {" · "}
-            {t("everyoneReviewsNote")}
-          </p>
-        </div>
+      {/* The period's controls, on the tabs row's right. */}
+      <TabActions>
         <div className="flex items-center gap-2">
           {(cycle?.status === "scheduled" || cycle?.status === "running") && (
             <Button variant="ghost" onClick={() => setClosing(true)}>
@@ -375,7 +346,7 @@ export function ReviewMonitoring({ period }: { period: string }) {
               : t("openPeriod")}
           </Button>
         </div>
-      </div>
+      </TabActions>
 
       <StatStrip
         orEmpty

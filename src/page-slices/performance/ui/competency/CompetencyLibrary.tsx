@@ -10,7 +10,7 @@ import { performanceRead } from "../read"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { ContextTarget, type CtxItem } from "@/shared/context-menu"
 import { CopyPlus, Pencil, Trash2 } from "@/components/icons"
-import { SegmentedControl } from "@/components/segmented-control"
+import { TabActions } from "@/components/tab-actions"
 import { EmptyState } from "@/components/empty-state"
 import { GroupedList, ListRow, ListRowActions } from "@/components/grouped-list"
 import { Badge } from "@/components/ui/badge"
@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
 import { Constants } from "@/shared/types/database.types"
 import { useT } from "@/shared/i18n/client"
 import { RiAddLine, RiFileList3Line } from "@/shared/ui/lucide-icons"
@@ -45,28 +44,9 @@ import { GridGroup, ListColumns } from "../list"
 type Role = CompetencyRow["role"]
 const ROLES = Constants.public.Enums.project_role_enum as readonly Role[]
 
-const ALL = "all"
-
 /** Shared column template so the header and rows line up. */
 const ROW_GRID =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[minmax(0,1fr)_7rem_8rem]"
-
-/** A role in the filter, with how many competencies it has. */
-function RoleLabel({ label, n }: { label: string; n: number }) {
-  return (
-    <span className="flex items-center gap-1.5">
-      {label}
-      <span
-        className={cn(
-          "tabular-nums",
-          n === 0 ? "text-warning-ink" : "text-tertiary-foreground",
-        )}
-      >
-        {n}
-      </span>
-    </span>
-  )
-}
 
 type Draft = { id?: string; role: Role; name: string; description: string }
 
@@ -82,7 +62,6 @@ export function CompetencyLibrary() {
   const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
   const [removing, setRemoving] = useState<CompetencyRow | null>(null)
-  const [roleFilter, setRoleFilter] = useState<Role | typeof ALL>(ALL)
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["competencies"] })
 
@@ -146,41 +125,20 @@ export function CompetencyLibrary() {
     },
   ]
 
-  const countOf = (role: Role) => data.filter((c) => c.role === role).length
-  const shownRoles = roleFilter === ALL ? ROLES : [roleFilter]
   const add = (role: Role) => setDraft({ role, name: "", description: "" })
 
   return (
-    <div className="flex flex-col">
-      {/* Filter by role (with how many each has) and add. */}
-      <div className="bleed gutter-x border-border flex items-center gap-3 border-b py-3">
-        <div className="-my-1 min-w-0 flex-1 overflow-x-auto py-1 [scrollbar-width:none]">
-          <SegmentedControl
-            fitContent
-            value={roleFilter}
-            onChange={(v) => setRoleFilter(v as Role | typeof ALL)}
-            items={[
-              {
-                value: ALL,
-                label: <RoleLabel label={t("allRoles")} n={data.length} />,
-              },
-              ...ROLES.map((role) => ({
-                value: role,
-                label: <RoleLabel label={role} n={countOf(role)} />,
-              })),
-            ]}
-          />
-        </div>
-        <Button
-          className="shrink-0"
-          onClick={() => add(roleFilter === ALL ? ROLES[0] : roleFilter)}
-        >
+    <div className="flex flex-col pt-4">
+      {/* Add, on the tabs row's right; the list groups by role (no
+          role filter). */}
+      <TabActions>
+        <Button className="shrink-0" onClick={() => add(ROLES[0])}>
           <RiAddLine data-icon="inline-start" />
           {t("addCompetencyButton")}
         </Button>
-      </div>
+      </TabActions>
 
-      {data.length === 0 && roleFilter === ALL ? (
+      {data.length === 0 ? (
         <EmptyState
           title={t("noCompetencies")}
           description={t("noCompetenciesAllHint")}
@@ -195,7 +153,7 @@ export function CompetencyLibrary() {
             <span />
           </ListColumns>
           {/* One group per role; a role with none says what that means. */}
-          {shownRoles.map((role) => {
+          {ROLES.map((role) => {
             const items = data
               .filter((c) => c.role === role)
               .sort((a, b) => a.name.localeCompare(b.name))

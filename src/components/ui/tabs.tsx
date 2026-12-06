@@ -5,22 +5,36 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 import { SlidingIndicator } from "@/components/sliding-indicator"
+import { playSettle } from "@/components/switch-enter"
+import * as React from "react"
+
+/** Whether the Tabs above has painted once: panels shown after that (a
+ *  switch) settle in; the first one doesn't. */
+const TabsReadyContext = React.createContext<React.RefObject<boolean> | null>(
+  null,
+)
 
 function Tabs({
   className,
   orientation = "horizontal",
   ...props
 }: TabsPrimitive.Root.Props) {
+  const ready = React.useRef(false)
+  React.useEffect(() => {
+    ready.current = true
+  }, [])
   return (
-    <TabsPrimitive.Root
-      data-slot="tabs"
-      data-orientation={orientation}
-      className={cn(
-        "group/tabs flex gap-2 data-horizontal:flex-col",
-        className,
-      )}
-      {...props}
-    />
+    <TabsReadyContext.Provider value={ready}>
+      <TabsPrimitive.Root
+        data-slot="tabs"
+        data-orientation={orientation}
+        className={cn(
+          "group/tabs flex gap-2 data-horizontal:flex-col",
+          className,
+        )}
+        {...props}
+      />
+    </TabsReadyContext.Provider>
   )
 }
 
@@ -91,8 +105,16 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
 }
 
 function TabsContent({ className, ...props }: TabsPrimitive.Panel.Props) {
+  const ready = React.useContext(TabsReadyContext)
+  const ref = React.useRef<HTMLDivElement>(null)
+  // Shown by a switch (not the first paint): settle in, like every
+  // switched view (switch-enter.tsx).
+  React.useEffect(() => {
+    if (ready?.current) playSettle(ref.current)
+  }, [ready])
   return (
     <TabsPrimitive.Panel
+      ref={ref}
       data-slot="tabs-content"
       className={cn("flex-1 text-sm outline-none", className)}
       {...props}

@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { useViewMode, ViewToggle } from "@/components/view-toggle"
+import { SwitchEnter } from "@/components/switch-enter"
 import { createClient } from "@/shared/api/supabase/client"
 import { useUserProfile } from "@/shared/hooks/useUserProfile"
 import { accessLevel, canRunProjects } from "@/shared/config/access"
@@ -331,7 +332,7 @@ export function ProjectsListPage() {
         }
       />
 
-      <div>
+      <SwitchEnter value={scope === "docs" ? scope : view}>
         {scope === "docs" ? (
           <BriefsView
             canManage={canRun}
@@ -391,7 +392,7 @@ export function ProjectsListPage() {
             onReorder={canRun ? (ids) => void reorder(ids) : undefined}
           />
         )}
-      </div>
+      </SwitchEnter>
 
       {canRun && formMounted && (
         <ProjectForm

@@ -38,6 +38,14 @@ project colors. Live swatches: **/ui** → Color.
   lean toward it. **Fills never do**: the page, cards, popovers,
   buttons, hovers and other fills are plain white / neutral gray (graphite
   in dark) in every theme. Never read the tint yourself: use the tokens.
+- **Dark levels** (Codex-like, 2026-12-05): the page sheet (`--surface`
+  0.17, ~#0f0f0f) is darker than the chrome (`--chrome` 0.21, ~#1b1b1b).
+  Cards (0.21) and popovers (0.235) step up from it; borders 0.26.
+  Overlays: dialogs and sheets 0.235, menus (select, dropdown, popover)
+  0.265 so one opened in a dialog sits above it. Inside an overlay the
+  page tokens (`--background`, `--surface`, `--card`, `--row-*`,
+  `--muted-solid`) re-point to the overlay's colour: nothing in a dialog
+  paints the #0f0f0f page.
 - **Light / dark**: `next-themes` toggles `.dark` on `<html>`. **Dark
   chrome** (dark sidebar in light mode): `<html data-dark-chrome>` +
   `data-chrome-dark` on the sidebar and top bar; the `dark:` variant and
@@ -54,14 +62,25 @@ project colors. Live swatches: **/ui** → Color.
 | `card`                 | Cards (same as page in light, lifted in dark)                                                   |
 | `popover`              | Menus, popovers, dialogs (pure white in light)                                                  |
 | `surface`              | Dark only: the main page pane and sticky cells on it (`dark:bg-surface`); = background in light |
-| `chrome`               | Sidebar + top bar (#F6F6F6 neutral, tinted); `chrome-hover`, `chrome-active` (white 90%), `chrome-field` (black 6%), `chrome-selected` = the active row (black 5%, white 11% dark) |
+| `chrome`               | Sidebar + top bar (#F6F6F6 neutral; tinted, it darkens a little as it saturates: L 0.84 / C 0.14 at full intensity, since near-white can't hold color); `chrome-hover` (6%) and `chrome-selected` = the active row (7%) are a dark shade of the tint, not plain black (white 6% / 11% dark); `chrome-active` (white 90%), `chrome-field` (black 6%) |
 | `muted`                | Quiet fill (see-through 3.5% ink): pills, column labels, chips                                  |
 | `muted-solid`          | Opaque `muted`, for sticky cells over scrolling content                                         |
-| `secondary`, `accent`  | Secondary button fill; hover/active of menu items and ghost buttons                             |
+| `accent`               | The stronger quiet fill (6%; dark 10%): hover/active of menu items and ghost buttons, active filter chips, counters. `secondary` is an alias of `muted` |
 | `field`, `field-hover` | Inputs, selects, textareas                                                                      |
 | `thumb`                | Active thumb of segmented / tabs / toggles                                                      |
 | `inverse`              | Near-black floating bar on any page (DataTable bulk editor), white text                         |
 | `backdrop`             | Behind dialogs                                                                                  |
+
+Neutral fills are a short ladder: `muted` (3.5%) → `accent` (6%), both
+see-through ink. A "today" column or cell is `bg-muted`; a neutral status
+dot `bg-tertiary-foreground`; muted icons on the chrome `text-chrome-muted`.
+Hover on a quiet surface is `hover:bg-muted`, selected / pressed `bg-accent`;
+meter tracks `bg-accent`, a neutral meter segment or faint dot `bg-input`,
+a neutral status dot or tick `bg-tertiary-foreground`; table lines (markdown,
+policy docs) `border-border`. Don't make new steps with `bg-foreground/[0.0x]`
+or `foreground/NN` (audit + codemod 2026-12-06). Left on purpose: `text-foreground/90`
+prose, the solid button's `bg-foreground/85` hover, scroll thumbs and grab
+handles (`bg-foreground/20`), the sidebar rail, selected swatch rings.
 
 **Text** (by role, see [typography.md](typography.md))
 
@@ -71,7 +90,7 @@ project colors. Live swatches: **/ui** → Color.
 | `foreground`                                     | Body text, values                           |
 | `muted-foreground`                               | Secondary text, descriptions, icons in rows |
 | `tertiary-foreground`                            | Meta, counts, quiet hints, empty value      |
-| `secondary-foreground`                           | Text on outline / secondary buttons         |
+| `secondary-foreground`                           | Text on outline / secondary buttons (light 0.405, dark 0.80: the ladder's second step) |
 | `primary-foreground`, `destructive-foreground` … | Text on that solid fill                     |
 
 **Borders and focus**
@@ -81,21 +100,21 @@ project colors. Live swatches: **/ui** → Color.
 | `border` (default)   | Hairlines: card edges in dark, panel headers, separators. `*` already has `border-border`            |
 | `field-border`       | Edge of fields and outline buttons: the hairline's tone (`--border`), one border everywhere; transparent in dark |
 | `field-border-hover` | Their hover                                                                                          |
-| `input`              | Fills of tracks (slider, radio, button-group divider)                                                |
+| `input`              | Fills of tracks (slider, radio, button-group divider): see-through black 13.3% (#ddd on white)       |
 | `focus-ring`         | Focus halo: `focus-visible:ring-2 focus-visible:ring-focus-ring` + `focus-visible:border-primary/50` |
 | `ring`               | Default outline (`outline-ring/50` on `*`), sidebar ring                                             |
-| `sidebar-border`     | Lines inside the sidebar                                                                             |
+| `sidebar-border`     | Lines inside the sidebar (= `border` in light)                                                       |
 
 **Brand and status**
 
 | Token                                        | Solid (fill, icon) | Subtle (badge bg)       | Text on subtle                                       |
 | -------------------------------------------- | ------------------ | ----------------------- | ---------------------------------------------------- |
-| `primary` (blue-9, or the tint's deep shade) | `bg-primary`       | `bg-primary/14`         | `text-primary-ink`                                   |
+| `primary` (blue-9, or the tint color: oklch 0.58 0.19 h; dark 0.74 0.15 h) | `bg-primary`       | `bg-primary/14`         | `text-primary-ink`                                   |
 | `success` (green-9)                          | `bg-success`       | `bg-success-subtle`     | `text-green-11` (text elsewhere: `text-success-ink`) |
 | `warning` (amber-9)                          | `bg-warning`       | `bg-warning-subtle`     | `text-amber-11`                                      |
 | `info` (blue-9)                              | `bg-info`          | `bg-info-subtle`        | `text-blue-11`                                       |
 | `destructive` (red-9)                        | `bg-destructive`   | `bg-destructive-subtle` | `text-red-11` (text elsewhere: `text-destructive`)   |
-| `neutral`                                    | –                  | `bg-neutral-subtle`     | `text-neutral-ink`                                   |
+| `neutral`                                    | –                  | `bg-neutral-subtle` (= `accent`) | `text-neutral-ink` (= `muted-foreground`)   |
 
 `*-line` tokens (`success-line` …) are a light-mode outline for subtle
 boxes; transparent in dark.
@@ -114,6 +133,11 @@ made a touch more vivid inline (`oklch(from … )`). A project keeps its
 color everywhere; don't pick one by index or name.
 
 ## Rules
+
+- Mostly monochrome (workspace-style, 2026-12-05): ink, grays and white
+  carry the UI; the main button is ink (`Button` default); cards and
+  search fields are outlined, not filled. Blue (`primary`) is for status,
+  focus, unread dots and links that matter, not for buttons or chrome.
 
 **Pick in this order**
 
@@ -177,7 +201,11 @@ color everywhere; don't pick one by index or name.
   Black ink blends `plus-darker` (Safari; `darken` elsewhere), white ink
   and white thumbs `plus-lighter`, in every theme. Blend the ink (a row's
   icon and label), never a row holding a colored tile: project avatars
-  keep their pure white letter.
+  keep their pure white letter. Every see-through ink on the chrome takes
+  it, rail and top-row icon buttons included (`[&_svg]:blend-ink`, so a
+  badge dot stays its color). In WebKit (the Mac app) blends go plain
+  only while a dialog is open (a macOS beta bug drew page layers over
+  ⌘K's glass).
 - Nav labels on the chrome (sidebar rows, workspace tabs, app tabs):
   `text-chrome-label`: secondary when not active (black 72% in light, white
   80% in dark and under the dark sidebar), foreground on hover and when

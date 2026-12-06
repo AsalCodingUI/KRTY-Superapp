@@ -6,8 +6,8 @@ export default function ContractsLoading() {
   return (
     <div className="flex flex-col">
       {/* Same rhythm as the page: title row, filters, then the list. */}
-      <div className="flex items-center justify-between pt-6 pb-4">
-        <Skeleton className="h-8 w-40" />
+      <div className="flex items-center justify-between min-h-9 pb-4">
+        <Skeleton className="h-6 w-40" />
         <Skeleton className="rounded-control h-8 w-36" />
       </div>
       <div className="mb-4 flex gap-2">

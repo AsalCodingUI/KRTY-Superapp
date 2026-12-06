@@ -57,6 +57,7 @@ const id = {
 
   allProjects: "Semua project",
   activeProjects: "Project aktif",
+  sectionManage: "Kelola",
   projectDashboard: "Dashboard",
   projectTasks: "Tugas",
   projectInvoices: "Invoice",
@@ -122,6 +123,7 @@ const en: Record<keyof typeof id, string> = {
 
   allProjects: "All projects",
   activeProjects: "Active projects",
+  sectionManage: "Manage",
   projectDashboard: "Dashboard",
   projectTasks: "Tasks",
   projectInvoices: "Invoices",

@@ -40,15 +40,19 @@ The shell has no top bar from `md` up. The sidebar is two parts
   top (level with the tab row; the Mac app's is by its traffic lights),
   12px under it one column of 32px buttons: the studio's mark (the plain
   PNG, `AppIcon variant="mark"`, a link to Beranda), then the workspaces
-  (Kantor, Project; `WorkspaceRail`); the theme (`AppearancePopover`) at
-  the bottom. The workspace shown is filled; a
-  dot on one with something new. Picking another shows its pages; picking
-  the one shown folds the panel; picking one while folded opens it.
+  (Kantor, Project; `WorkspaceRail`); at the bottom (`RailFooter`) Yang
+  baru, Settings, the theme (`AppearancePopover`) and the account's
+  avatar (`AccountMenu icon`); phones keep these in the sheet's footer.
+  The workspace shown is filled, panel open or folded; a dot on one with
+  something new. Picking another shows its pages and leaves the panel as
+  it is (folded stays folded until the toggle); picking the one shown
+  folds or opens the panel. The page sheet has no shadow.
 - **The panel** (`AppSidebar`, 260px / 16.25rem, resizable 220–420),
-  *inside the page sheet* (`PageSheet aside`), a hairline between it and
-  the page; it folds to nothing (⌘B, the rail's toggle, the rail). The
-  resize handle sits across that hairline: hovering darkens the line
-  itself and shows a grip on it. From the top: the workspace's name,
+  *inside the page sheet* (`PageSheet aside`), no line between it and
+  the page (the gray meets the white); it folds to nothing (⌘B, the
+  rail's toggle, the rail). The resize handle sits on that edge,
+  invisible at rest: hovering shows a short rounded grip (4 × 32px,
+  centred), darker while dragging; double-click resets. From the top: the workspace's name,
   12px above "+ Baru" (`NewMenu`: an
   outline button, full width, label centred; a dropdown of what you can
   start — cuti, event, catatan, project for PMs up — each opening its
@@ -111,9 +115,8 @@ measured on /ui → Navigasi ("Diukur dari CSS yang jalan").
 
 | Need                             | Use                           | Result                                                      |
 | -------------------------------- | ----------------------------- | ----------------------------------------------------------- |
-| Page tabs with a line under them | `TabNavigation` (default)     | 1px `border-border` line, tabs `gap-6`, `h-8`               |
-| Tabs inside a toolbar (no line)  | `TabNavigation plain`         | no line, same underline on the active tab                   |
-| A line edge to edge of the page  | `TabNavigation bleed`         | `bleed gutter-x border-b` wrapper (Performa)                |
+| Page tabs                        | `TabNavigation`               | text tabs `px-3 h-8`, `gap-1`, active on a sliding `bg-muted` pill, no line |
+| (`plain`, `bleed`)               | kept for callers              | no effect since 2026-12-05 (there's no line)                |
 | A count after the label          | `TabNavigationLink count={n}` | `text-tertiary-foreground ml-1.5 tabular-nums`, hidden at 0 |
 | Keyboard focus                   | built in                      | `ring-2 ring-focus-ring` (same as fields)                   |
 
@@ -122,8 +125,10 @@ measured on /ui → Navigasi ("Diukur dari CSS yang jalan").
 **Tabs vs segmented vs view toggle**
 
 - `TabNavigation`: the sections of a page (Ringkasan / Langganan,
-  Berlaku / Draft). Underline style, `text-sm font-medium`, `gap-6`,
-  one sliding `bg-primary` underline. Sits right under `PageHeader`,
+  Berlaku / Draft). Text tabs, `text-sm font-medium`, `gap-1`, the
+  active one on one sliding gray pill (`bg-muted rounded-full`), no line
+  (workspace-style, 2026-12-05); the first label on the content edge,
+  its pill overhanging by 12px. Sits right under `PageHeader`,
   before the content; `mb-4` (or the page's flex gap) below.
 - `SegmentedControl`: a switch inside content or a toolbar (scope,
   period, Bulan / Minggu, form choices). Pill, `h-8`, 2px tray
@@ -205,6 +210,11 @@ tabular-nums`, hidden at 0; badge.md).
   "Project aktif" in the Project tab; each opens in place to its pages (Dashboard, Tugas,
   Report …) on the tree line. The one you're in opens by itself, the
   others on their chevron. No separate project menu.
+- Everything on the chrome is blended ink: labels and icons `blend-ink`,
+  the tree line `chrome-border` (plus-darker light, plus-lighter in dark
+  and the dark sidebar). Not an opaque hairline: it reads black on the
+  dark sidebar. Exempt: the active row (its pill), colored tiles, the
+  notice cards (opaque).
 - Notices (update ready, download the Mac app): `SidebarNoticeCard`, at
   most two, by `NOTICE_PRIORITY`; hidden when collapsed to icons.
 

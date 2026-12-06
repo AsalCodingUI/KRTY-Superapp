@@ -190,8 +190,10 @@ export function DataTable<TData>({
       : undefined,
     className: cn(
       // Selected rows get RowHighlights (below): the hover highlight's
-      // rounded box, so nothing is painted on the cells themselves.
-      "group border-b-0 select-none hover:bg-transparent data-[state=selected]:bg-transparent",
+      // rounded box, so nothing is painted on the cells themselves. A
+      // light hairline between rows (half the border tone: the collapsed
+      // table paints it darker than a box's; TableBody drops the last).
+      "group border-border/50 border-b select-none hover:bg-transparent data-[state=selected]:bg-transparent",
       enableSelection ? "cursor-pointer" : "cursor-default",
     ),
   })

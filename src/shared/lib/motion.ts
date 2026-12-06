@@ -65,7 +65,13 @@ export const ARRIVAL: Record<"stagger" | "icon" | "rise", Variants> = {
  * composited layers when they come and go, so motion there is off: CSS
  * (globals.css, the same `font: -apple-system-body` test) and JS alike
  * (Motion's m.*, View Transitions, dnd-kit's drop). Lift once macOS ships
- * the fix (WebKit bug 327003).
+ * the fix (WebKit bug 327003). The switch: `WEBKIT_STILL` (off since
+ * 2026-12-05, to check whether the bug still shows); on, MotionProvider
+ * also marks :root[data-webkit-still] for the CSS half.
  */
+export const WEBKIT_STILL = false
+
 export const webkitStill = () =>
-  typeof CSS !== "undefined" && CSS.supports("font: -apple-system-body")
+  WEBKIT_STILL &&
+  typeof CSS !== "undefined" &&
+  CSS.supports("font: -apple-system-body")

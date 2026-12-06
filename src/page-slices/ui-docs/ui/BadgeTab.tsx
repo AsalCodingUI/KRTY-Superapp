@@ -61,7 +61,7 @@ const RULES: [string, string][] = [
     "Belum dibaca",
     "Titik bg-primary size-2 (size-1.5 di ikon / label tab), aria-hidden",
   ],
-  ["Sidebar", "NavBadge: pill bg-foreground/[0.08] h-5 min-w-5, 99+"],
+  ["Sidebar", "NavBadge: pill bg-accent h-5 min-w-5, 99+"],
 ]
 
 /** /ui → Badge: variants, each domain's status map, chips and counts. */
@@ -263,7 +263,7 @@ export function BadgeTab() {
           <DocCanvas className="items-stretch">
             <div className="bg-sidebar flex w-56 flex-col gap-1 rounded-xl p-2 text-sm">
               <SidebarRow label="Cuti">
-                <span className="bg-foreground/[0.08] text-foreground/70 ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
+                <span className="bg-accent text-muted-foreground ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
                   4
                 </span>
               </SidebarRow>
@@ -274,7 +274,7 @@ export function BadgeTab() {
                 />
               </SidebarRow>
               <SidebarRow label="Tugas">
-                <span className="bg-foreground/[0.08] text-foreground/70 ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
+                <span className="bg-accent text-muted-foreground ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-xs font-medium tabular-nums">
                   99+
                 </span>
               </SidebarRow>

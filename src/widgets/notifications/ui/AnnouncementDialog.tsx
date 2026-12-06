@@ -1,6 +1,7 @@
 "use client"
 
 import { SegmentedControl } from "@/components/segmented-control"
+import { useSwitchEnter } from "@/components/switch-enter"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { HoverHighlight } from "@/components/sliding-indicator"
@@ -48,6 +49,9 @@ export function AnnouncementDialog({
   const [link, setLink] = useState("")
   const [urgent, setUrgent] = useState(false)
   const [audience, setAudience] = useState<Audience>("all")
+  // The people picker settles in when "Pilih orang" opens it
+  // (switch-enter.tsx).
+  const pickerRef = useSwitchEnter(audience === "people")
   const [picked, setPicked] = useState<string[]>([])
   const [sending, setSending] = useState(false)
 
@@ -164,7 +168,10 @@ export function AnnouncementDialog({
               ]}
             />
             {audience === "people" && (
-              <div className="scroll-pane-framed border-border max-h-48 rounded-lg border p-1">
+              <div
+                ref={pickerRef}
+                className="scroll-pane-framed border-border max-h-48 rounded-lg border p-1"
+              >
                 {/* Inside the scroller, so the sliding highlight scrolls
                     with the rows. */}
                 <div className="relative flex flex-col">
@@ -192,9 +199,7 @@ export function AnnouncementDialog({
                               src={p.avatar_url || undefined}
                               alt=""
                             />
-                            <AvatarFallback>
-                              {initials(name)}
-                            </AvatarFallback>
+                            <AvatarFallback>{initials(name)}</AvatarFallback>
                           </Avatar>
                           <span className="min-w-0 flex-1 truncate text-sm">
                             {name}

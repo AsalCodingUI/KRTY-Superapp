@@ -83,7 +83,7 @@ function ScoreGauge({ score }: { score: number | null }) {
               stroke="currentColor"
               className={cn(
                 "transition-colors duration-300 ease-out motion-reduce:transition-none",
-                lit ? "text-blue-9" : "text-foreground/10",
+                lit ? "text-blue-9" : "text-input",
               )}
             />
           )
@@ -133,7 +133,7 @@ function TrendBars({
               </span>
               <div className="flex h-14 items-end">
                 {p.final === null ? (
-                  <span className="bg-foreground/15 size-1.5 rounded-full" />
+                  <span className="bg-input size-1.5 rounded-full" />
                 ) : (
                   <div
                     className={cn(
@@ -190,7 +190,7 @@ export function Ring({
         r={17}
         fill="none"
         strokeWidth={3}
-        className="stroke-foreground/10"
+        className="stroke-input"
       />
       {value !== null && (
         <circle
@@ -365,7 +365,7 @@ export function MyKpiView({
           })
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
+    <div className="flex flex-col gap-4">
       {/* Hero: the final score and what to do about it. */}
       <section
         className={cn(

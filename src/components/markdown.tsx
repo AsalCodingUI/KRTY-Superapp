@@ -114,7 +114,7 @@ const components: Components = {
   summary: ({ node: _, children }) => (
     <summary className="text-foreground flex cursor-pointer list-none items-start gap-1 font-medium select-none [&::-webkit-details-marker]:hidden">
       <span className="text-muted-foreground grid size-6 shrink-0 translate-y-0.5 place-items-center">
-        <ChevronRight className="size-4 transition-transform duration-150 [details[open]>summary_&]:rotate-90" />
+        <ChevronRight className="size-4 transition-transform duration-200 ease-out motion-reduce:transition-none [details[open]>summary_&]:rotate-90" />
       </span>
       <span className="min-w-0 flex-1">{children}</span>
     </summary>
@@ -143,8 +143,8 @@ const components: Components = {
     <div className="my-5 overflow-x-auto">
       <table
         className={[
-          "border-foreground/12 w-full border-separate border-spacing-0 rounded-lg border text-left text-sm tabular-nums",
-          "[&_td]:border-foreground/10 [&_th]:border-foreground/10 [&_td]:border-r [&_td]:border-b [&_th]:border-r [&_th]:border-b",
+          "border-border w-full border-separate border-spacing-0 rounded-lg border text-left text-sm tabular-nums",
+          "[&_td]:border-border [&_th]:border-border [&_td]:border-r [&_td]:border-b [&_th]:border-r [&_th]:border-b",
           "[&_tbody_tr:last-child>*]:border-b-0 [&_tr>*:last-child]:border-r-0",
           "[&_thead_tr>*:first-child]:rounded-tl-[7px] [&_thead_tr>*:last-child]:rounded-tr-[7px]",
           "[&_tbody_tr:last-child>*:first-child]:rounded-bl-[7px] [&_tbody_tr:last-child>*:last-child]:rounded-br-[7px]",
@@ -155,7 +155,7 @@ const components: Components = {
   ),
   th: ({ node: _, ...p }) => (
     <th
-      className="bg-foreground/[0.04] text-muted-foreground text-meta h-10 px-3 font-medium whitespace-nowrap"
+      className="bg-muted text-muted-foreground text-meta h-10 px-3 font-medium whitespace-nowrap"
       {...p}
     />
   ),

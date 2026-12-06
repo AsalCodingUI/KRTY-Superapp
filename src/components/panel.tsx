@@ -2,10 +2,8 @@ import { GroupedList } from "@/components/grouped-list"
 import { cn } from "@/lib/utils"
 import * as React from "react"
 
-/** The card surface every bordered block uses (HomeCard, Panel, stats).
- *  Its edge is the same hairline as the lines inside it (`border`), in
- *  every theme: a darker field edge made cards look heavier than their
- *  own dividers. */
+/** The card surface every card-like block uses (HomeCard, Panel, stats):
+ *  white with a hairline (`border`), no shadow, the card radius. */
 export const surfaceClassName = "bg-card border-border rounded-card border"
 
 /**

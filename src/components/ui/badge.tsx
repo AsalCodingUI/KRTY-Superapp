@@ -13,7 +13,7 @@ const badgeVariants = cva(
         destructive:
           "bg-destructive-subtle text-red-11 focus-visible:ring-destructive/20 [a]:hover:brightness-95",
         outline:
-          "border-border bg-transparent text-muted-foreground [a]:hover:bg-foreground/[0.05]",
+          "border-border bg-transparent text-muted-foreground [a]:hover:bg-muted",
         ghost:
           "hover:bg-muted hover:text-muted-foreground dark:hover:bg-accent",
         link: "text-primary underline-offset-4 hover:underline",

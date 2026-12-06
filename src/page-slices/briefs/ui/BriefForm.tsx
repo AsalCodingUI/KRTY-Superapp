@@ -1014,8 +1014,8 @@ function FileDrop({
       className={cn(
         "rounded-popover flex cursor-pointer flex-col items-center gap-1.5 border-[1.5px] border-dashed px-4 py-8 text-center transition-[border-color,background-color,transform] duration-200",
         over
-          ? "border-foreground/70 bg-foreground/10 ring-foreground/10 scale-[1.01] ring-4"
-          : "border-field-border hover:border-foreground/30 hover:bg-field-hover",
+          ? "border-foreground/70 bg-accent ring-accent scale-[1.01] ring-4"
+          : "border-field-border hover:border-field-border-hover hover:bg-field-hover",
         flagged && !over && "border-destructive/50",
       )}
       onDragEnter={(e) => {

@@ -72,7 +72,7 @@ function CalloutView({ node, editor, getPos }: NodeViewProps) {
       <DropdownMenuTrigger
         aria-label={t("calloutTone")}
         onMouseDown={(e) => e.stopPropagation()}
-        className="hover:bg-foreground/[0.06] -m-1 grid size-7 place-items-center rounded-md transition-colors"
+        className="hover:bg-accent -m-1 grid size-7 place-items-center rounded-md transition-colors"
       >
         <Icon className="size-[18px]" aria-hidden />
       </DropdownMenuTrigger>
