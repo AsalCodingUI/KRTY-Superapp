@@ -858,7 +858,16 @@ pub fn run() {
         show_app(app, None);
     }));
     let builder = builder
-        .plugin(tauri_plugin_opener::init())
+        // Not the plugin's own link catcher: it takes every target=_blank
+        // click and asks for opener:allow-open-url, which neither the app
+        // nor a Leads site is granted, so links did nothing. Without it
+        // WebKit asks on_new_window (the app's and each Leads site's),
+        // which hands the link to the browser.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())

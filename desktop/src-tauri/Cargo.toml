@@ -1,6 +1,6 @@
 [package]
 name = "krty-desktop"
-version = "0.3.12"
+version = "0.3.13"
 description = "Kretya Flow"
 edition = "2021"
 
