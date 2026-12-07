@@ -1,5 +1,3 @@
-"use client"
-
 /**
  * The app's icons: our own set (./set, ./custom.tsx), redrawn on a 24px
  * grid with a 1.5 stroke from the Untitled UI line set as the base. Import
@@ -8,6 +6,12 @@
  * (lucide-style) names; the right-hand side is our glyph (K.* is named
  * after the Untitled glyph it replaces; C.* is drawn in ./custom.tsx).
  * Stroke: STROKE, for all. See docs/ui/icons.md and /icon-lab.
+ *
+ * Not a client module: a page then carries only the icons it uses (a
+ * "use client" module ships every export, ~800 glyphs on every page).
+ * Server components render icons in place; never pass one to a client
+ * component as a value (icon={Bell}) from a server component: pass the
+ * element (icon={<Bell />}) or pick it inside the client component.
  */
 
 import * as React from "react"

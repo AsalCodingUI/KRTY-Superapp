@@ -31,6 +31,12 @@ props are accepted and ignored. Every icon is listed on /ui → Icons.
 
 - Import icons only from `@/components/icons` (never `@untitledui/icons`
   directly). Don't add new `Ri*` aliases.
+- Every page carries only the icons it uses, so: the icon modules are not
+  `"use client"`, new glyphs are `/*#__PURE__*/ glyph(…)`, and no client
+  code lists the whole set (`Object.entries` of the icons, `icons[name]`).
+  A page that shows them all draws them on the server (`/ui`'s
+  `all-icons.tsx`, `/icon-lab`'s `ours.tsx`). One client use of the whole
+  set put all ~800 icons (35 KB) in every page.
 - Squares, not circles: where Untitled has both (`CheckCircle` /
   `CheckSquare`, `InfoCircle` / `InfoSquare`, …) only the square one is in
   our set; app names like `CircleCheck` point at it. Circle-only glyphs
@@ -130,6 +136,9 @@ props are accepted and ignored. Every icon is listed on /ui → Icons.
 - Raw palette colors on icons (`text-orange-500`), hex fills, `!important`.
 - `strokeWidth` on one icon (the stroke is `STROKE`, for all).
 - Copying an SVG path into a page when a shared glyph exists.
+- Passing an icon component from a server component to a client one
+  (`icon={Bell}`): pass the element (`icon={<Bell />}`) or pick the icon
+  inside the client component.
 
 ## Not icons (keep their own)
 

@@ -1,4 +1,5 @@
 import { IconLab } from "./IconLab"
+import { oursByUntitledName } from "./ours"
 
 export const metadata = { title: "Icon lab" }
 
@@ -9,5 +10,5 @@ export const metadata = { title: "Icon lab" }
  * hover) with a dot; icons the app uses sit on a darker tile.
  */
 export default function IconLabPage() {
-  return <IconLab />
+  return <IconLab ours={oursByUntitledName()} />
 }

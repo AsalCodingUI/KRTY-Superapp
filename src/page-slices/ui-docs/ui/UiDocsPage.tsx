@@ -6,7 +6,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { replaceUrl } from "@/shared/lib/url-params"
 import dynamic from "next/dynamic"
 import { usePathname, useSearchParams } from "next/navigation"
-import type { ComponentType } from "react"
+import type { ComponentType, ReactNode } from "react"
+import { AllIconsSlot } from "./all-icons-slot"
 
 /**
  * /ui: the app's UI rules, one tab per doc (docs/ui/<key>.md), each shown
@@ -110,7 +111,12 @@ const TABS: { key: string; label: string; Tab: ComponentType }[] = [
   },
 ]
 
-export function UiDocsPage() {
+export function UiDocsPage({
+  allIcons,
+}: {
+  /** The Ikon tab's grid of every icon, drawn on the server. */
+  allIcons?: ReactNode
+}) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const key = searchParams.get("tab")
@@ -136,7 +142,9 @@ export function UiDocsPage() {
           </TabNavigationLink>
         ))}
       </TabNavigation>
-      <Tab />
+      <AllIconsSlot value={allIcons}>
+        <Tab />
+      </AllIconsSlot>
     </div>
   )
 }

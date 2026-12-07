@@ -58,8 +58,8 @@ import {
   FolderFilled,
   MessageFilled,
 } from "@/widgets/notifications/ui/notification-icons"
-import * as AppIcons from "@/components/icons"
-import type { ComponentType, ReactNode } from "react"
+import { AllIconsSlot } from "./all-icons-slot"
+import { type ComponentType, type ReactNode, use } from "react"
 import {
   DocCanvas,
   DocDont,
@@ -190,7 +190,7 @@ export function IconsTab() {
         title="Semua ikon app"
         note="Tiap nama ikon yang dipakai app (Untitled UI, grid 24px, garis 1.5). Yang ditandai custom digambar sendiri karena belum ada di Untitled UI."
       >
-        <AllIcons />
+        {use(AllIconsSlot)}
       </DocGroup>
 
       <DocGroup title="Ukuran">
@@ -437,36 +437,6 @@ function GlyphRow({ items }: { items: [string, ReactNode][] }) {
             {label}
           </code>
         </span>
-      ))}
-    </div>
-  )
-}
-
-/** Not in Untitled UI: drawn in components/icons/custom.tsx. */
-const CUSTOM = new Set(["Coffee", "GripVertical", "GripHorizontal"])
-
-function AllIcons() {
-  const icons = Object.entries(AppIcons).filter(
-    (e): e is [string, AppIcons.Icon] =>
-      /^[A-Z]/.test(e[0]) && typeof e[1] === "object",
-  )
-  return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-2">
-      {icons.map(([name, Icon]) => (
-        <div
-          key={name}
-          className="bg-muted dark:bg-muted/40 flex flex-col gap-2 rounded-lg p-3"
-        >
-          <div className="flex items-center gap-3">
-            <Icon className="size-5" />
-          </div>
-          <code className="truncate font-mono text-[11px]" title={name}>
-            {name}
-          </code>
-          {CUSTOM.has(name) && (
-            <span className="text-tertiary-foreground text-[11px]">custom</span>
-          )}
-        </div>
       ))}
     </div>
   )

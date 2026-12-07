@@ -6,136 +6,139 @@
  */
 import { glyph } from "../custom"
 
-export const AlertOctagon = glyph(
+export const AlertOctagon = /*#__PURE__*/ glyph(
   "AlertOctagon",
   "M16.309 3.229L20.771 7.691A1.632 1.632 0 0 1 21.25 8.844L21.25 15.156A1.632 1.632 0 0 1 20.771 16.309L16.309 20.771A1.632 1.632 0 0 1 15.156 21.25L8.844 21.25A1.632 1.632 0 0 1 7.691 20.771L3.229 16.309A1.632 1.632 0 0 1 2.75 15.156L2.75 8.844A1.632 1.632 0 0 1 3.229 7.691L7.691 3.229A1.632 1.632 0 0 1 8.844 2.75L15.156 2.75A1.632 1.632 0 0 1 16.309 3.229ZM12 7.931v4.577M11.75 16.069a0.25 0.25 0 1 0 0.5 0a0.25 0.25 0 1 0 -0.5 0",
 )
-export const AlertTriangle = glyph(
+export const AlertTriangle = /*#__PURE__*/ glyph(
   "AlertTriangle",
   "M13.357 4.436L21.041 17.748A1.566 1.566 0 0 1 19.684 20.097H4.316A1.566 1.566 0 0 1 2.959 17.748L10.643 4.436A1.566 1.566 0 0 1 13.357 4.436ZM12 9.395V12.597M11.75 16.347A0.25 0.25 0 0 0 12.25 16.347A0.25 0.25 0 0 0 11.75 16.347",
 )
-export const AlignCenter = glyph(
+export const AlignCenter = /*#__PURE__*/ glyph(
   "AlignCenter",
   "M3.75 6L20.25 6M6.662 12L17.338 12M5.206 18L18.794 18",
 )
-export const AlignTopArrow02 = glyph(
+export const AlignTopArrow02 = /*#__PURE__*/ glyph(
   "AlignTopArrow02",
   "M2.75 2.75h18.5M6.75 6.25H8.25A2 2 0 0 1 10.25 8.25V19.25A2 2 0 0 1 8.25 21.25H6.75A2 2 0 0 1 4.75 19.25V8.25A2 2 0 0 1 6.75 6.25ZM15.75 6.25H17.25A2 2 0 0 1 19.25 8.25V13.25A2 2 0 0 1 17.25 15.25H15.75A2 2 0 0 1 13.75 13.25V8.25A2 2 0 0 1 15.75 6.25Z",
 )
-export const Archive = glyph(
+export const Archive = /*#__PURE__*/ glyph(
   "Archive",
   "M6.015 3.294H17.985A3.265 3.265 0 0 1 21.25 6.559V17.441A3.265 3.265 0 0 1 17.985 20.706H6.015A3.265 3.265 0 0 1 2.75 17.441V6.559A3.265 3.265 0 0 1 6.015 3.294ZM2.75 8.191h18.5M9.824 12.544h4.353",
 )
-export const ArrowDown = glyph(
+export const ArrowDown = /*#__PURE__*/ glyph(
   "ArrowDown",
   "M12 3.75L12 20.25M18.01 14.24L12 20.25L5.99 14.24",
 )
-export const ArrowRight = glyph(
+export const ArrowRight = /*#__PURE__*/ glyph(
   "ArrowRight",
   "M3.75 12L20.25 12M14.24 5.99L20.25 12L14.24 18.01",
 )
-export const ArrowUp = glyph(
+export const ArrowUp = /*#__PURE__*/ glyph(
   "ArrowUp",
   "M12 20.25L12 3.75M5.99 9.76L12 3.75L18.01 9.76",
 )
-export const ArrowUpRight = glyph(
+export const ArrowUpRight = /*#__PURE__*/ glyph(
   "ArrowUpRight",
   "M5.875 18.125L18.125 5.875M9.625 5.875L18.125 5.875L18.125 14.375",
 )
-export const AtSign = glyph(
+export const AtSign = /*#__PURE__*/ glyph(
   "AtSign",
   "M15.809 12a3.809 3.809 0 1 1 -7.618 0 3.809 3.809 0 0 1 7.618 0ZM15.809 8.191V13.088a2.721 2.721 0 0 0 5.441 0v-1.088a9.25 9.25 0 1 0 -3.635 7.346",
 )
-export const BarChart01 = glyph(
+export const BarChart01 = /*#__PURE__*/ glyph(
   "BarChart01",
   "M6 12.925V21.25M12 2.75V21.25M18 8.3V21.25",
 )
-export const Bold01 = glyph(
+export const Bold01 = /*#__PURE__*/ glyph(
   "Bold01",
   "M7.25 11.75V6.5A1.5 1.5 0 0 1 8.75 5H12.625A3.375 3.375 0 0 1 12.625 11.75H7.25M7.25 11.75H13.125A3.625 3.625 0 0 1 13.125 19H8.75A1.5 1.5 0 0 1 7.25 17.5V11.75",
 )
-export const Briefcase02 = glyph(
+export const Briefcase02 = /*#__PURE__*/ glyph(
   "Briefcase02",
   "M6.015 6.831H17.985A3.265 3.265 0 0 1 21.25 10.096V17.713A3.265 3.265 0 0 1 17.985 20.978H6.015A3.265 3.265 0 0 1 2.75 17.713V10.096A3.265 3.265 0 0 1 6.015 6.831ZM9.279 6.831V5.199a2.176 2.176 0 0 1 2.176 -2.176h1.088a2.176 2.176 0 0 1 2.176 2.176v1.632M2.75 13.088h18.5",
 )
-export const Browser = glyph(
+export const Browser = /*#__PURE__*/ glyph(
   "Browser",
   "M6.015 3.294h11.971a3.265 3.265 0 0 1 3.265 3.265v10.882a3.265 3.265 0 0 1 -3.265 3.265h-11.971a3.265 3.265 0 0 1 -3.265 -3.265v-10.882a3.265 3.265 0 0 1 3.265 -3.265ZM2.75 8.735h18.5",
 )
-export const Calculator = glyph(
+export const Calculator = /*#__PURE__*/ glyph(
   "Calculator",
   "M8 2.75h8a3 3 0 0 1 3 3v12.5a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5.75a3 3 0 0 1 3-3ZM8.75 7.5h6.5M8.75 12.25a0.25 0.25 0 1 0 0.5 0a0.25 0.25 0 1 0 -0.5 0M8.75 16.75a0.25 0.25 0 1 0 0.5 0a0.25 0.25 0 1 0 -0.5 0M14.75 12.25a0.25 0.25 0 1 0 0.5 0a0.25 0.25 0 1 0 -0.5 0M14.75 16.75a0.25 0.25 0 1 0 0.5 0a0.25 0.25 0 1 0 -0.5 0",
 )
-export const Calendar = glyph(
+export const Calendar = /*#__PURE__*/ glyph(
   "Calendar",
   "M3.75 8A3 3 0 0 1 6.75 5H17.25A3 3 0 0 1 20.25 8V17.5A3 3 0 0 1 17.25 20.5H6.75A3 3 0 0 1 3.75 17.5ZM3.75 10H20.25M8 3V6.5M16 3V6.5",
 )
-export const CalendarDate = glyph(
+export const CalendarDate = /*#__PURE__*/ glyph(
   "CalendarDate",
   "M3.75 8A3 3 0 0 1 6.75 5H17.25A3 3 0 0 1 20.25 8V17.5A3 3 0 0 1 17.25 20.5H6.75A3 3 0 0 1 3.75 17.5ZM3.75 10H20.25M8 3V6.5M16 3V6.5M14.5 13.5h1.5a1 1 0 0 1 1 1v1.5a1 1 0 0 1-1 1h-1.5a1 1 0 0 1-1-1v-1.5a1 1 0 0 1 1-1Z",
 )
-export const CalendarMinus02 = glyph(
+export const CalendarMinus02 = /*#__PURE__*/ glyph(
   "CalendarMinus02",
   "M12.819 20.5L6.75 20.5A3 3 0 0 1 3.75 17.5L3.75 8A3 3 0 0 1 6.75 5L17.25 5A3 3 0 0 1 20.25 8L20.25 12.503M3.75 10H20.25M8 3V6.5M16 3V6.5M15.5 18.25L21 18.25",
 )
-export const CheckDone01 = glyph(
+export const CheckDone01 = /*#__PURE__*/ glyph(
   "CheckDone01",
   "M6.015 8.191H12.544A3.265 3.265 0 0 1 15.809 11.456V17.985A3.265 3.265 0 0 1 12.544 21.25H6.015A3.265 3.265 0 0 1 2.75 17.985V11.456A3.265 3.265 0 0 1 6.015 8.191ZM8.191 8.191v-2.176a3.265 3.265 0 0 1 3.265 -3.265h6.529a3.265 3.265 0 0 1 3.265 3.265v6.529a3.265 3.265 0 0 1 -3.265 3.265h-2.176M6.559 14.993l1.904 1.904 3.809 -3.809",
 )
-export const CheckSquare = glyph(
+export const CheckSquare = /*#__PURE__*/ glyph(
   "CheckSquare",
   "M6.579 3.75H17.421A2.829 2.829 0 0 1 20.25 6.579V17.421A2.829 2.829 0 0 1 17.421 20.25H6.579A2.829 2.829 0 0 1 3.75 17.421V6.579A2.829 2.829 0 0 1 6.579 3.75ZM8.004 12.262l2.662 2.662 5.588 -5.588",
 )
-export const CheckVerified01 = glyph(
+export const CheckVerified01 = /*#__PURE__*/ glyph(
   "CheckVerified01",
   "M12.981 3.101L14.643 4.453A1.549 1.549 0 0 0 15.469 4.794L17.606 5.011A1.549 1.549 0 0 1 18.989 6.394L19.206 8.531A1.549 1.549 0 0 0 19.547 9.357L20.899 11.019A1.549 1.549 0 0 1 20.899 12.981L19.547 14.643A1.549 1.549 0 0 0 19.206 15.469L18.989 17.606A1.549 1.549 0 0 1 17.606 18.989L15.469 19.206A1.549 1.549 0 0 0 14.643 19.547L12.981 20.899A1.549 1.549 0 0 1 11.019 20.899L9.357 19.547A1.549 1.549 0 0 0 8.531 19.206L6.394 18.989A1.549 1.549 0 0 1 5.011 17.606L4.794 15.469A1.549 1.549 0 0 0 4.453 14.643L3.101 12.981A1.549 1.549 0 0 1 3.101 11.019L4.453 9.357A1.549 1.549 0 0 0 4.794 8.531L5.011 6.394A1.549 1.549 0 0 1 6.394 5.011L8.531 4.794A1.549 1.549 0 0 0 9.357 4.453L11.019 3.101A1.549 1.549 0 0 1 12.981 3.101ZM7.741 12.268L10.583 15.11L16.065 9.629",
 )
-export const ChevronDown = glyph(
+export const ChevronDown = /*#__PURE__*/ glyph(
   "ChevronDown",
   "M5.75 9.375l6.25 6.25 6.25 -6.25",
 )
-export const ChevronLeft = glyph(
+export const ChevronLeft = /*#__PURE__*/ glyph(
   "ChevronLeft",
   "M14.625 5.75l-6.25 6.25 6.25 6.25",
 )
-export const ChevronLeftDouble = glyph(
+export const ChevronLeftDouble = /*#__PURE__*/ glyph(
   "ChevronLeftDouble",
   "M11.432 6.318l-5.682 5.682 5.682 5.682M18.25 6.318l-5.682 5.682 5.682 5.682",
 )
-export const ChevronRightDouble = glyph(
+export const ChevronRightDouble = /*#__PURE__*/ glyph(
   "ChevronRightDouble",
   "M5.75 6.318l5.682 5.682 -5.682 5.682M12.568 6.318l5.682 5.682 -5.682 5.682",
 )
-export const ChevronSelectorVertical = glyph(
+export const ChevronSelectorVertical = /*#__PURE__*/ glyph(
   "ChevronSelectorVertical",
   "M7 14.5l5 5 5-5M7 9.5l5-5 5 5",
 )
-export const ChevronUp = glyph("ChevronUp", "M5.75 14.625l6.25 -6.25 6.25 6.25")
-export const ChevronUpDouble = glyph(
+export const ChevronUp = /*#__PURE__*/ glyph(
+  "ChevronUp",
+  "M5.75 14.625l6.25 -6.25 6.25 6.25",
+)
+export const ChevronUpDouble = /*#__PURE__*/ glyph(
   "ChevronUpDouble",
   "M6.318 11.432l5.682 -5.682 5.682 5.682M6.318 18.25l5.682 -5.682 5.682 5.682",
 )
-export const Circle = glyph(
+export const Circle = /*#__PURE__*/ glyph(
   "Circle",
   "M21.25 12a9.25 9.25 0 1 1 -18.5 0 9.25 9.25 0 0 1 18.5 0Z",
 )
-export const Clipboard = glyph(
+export const Clipboard = /*#__PURE__*/ glyph(
   "Clipboard",
   "M15.703 4.601h1.058a3.174 3.174 0 0 1 3.174 3.174v10.051a3.174 3.174 0 0 1 -3.174 3.174h-9.522a3.174 3.174 0 0 1 -3.174 -3.174V7.775a3.174 3.174 0 0 1 3.174 -3.174h1.058M9.884 2.75h4.232a1.587 1.587 0 0 1 0 3.174h-4.232a1.587 1.587 0 0 1 0 -3.174Z",
 )
-export const ClipboardCheck = glyph(
+export const ClipboardCheck = /*#__PURE__*/ glyph(
   "ClipboardCheck",
   "M15.703 4.601h1.058a3.174 3.174 0 0 1 3.174 3.174v10.051a3.174 3.174 0 0 1 -3.174 3.174h-9.522a3.174 3.174 0 0 1 -3.174 -3.174V7.775a3.174 3.174 0 0 1 3.174 -3.174h1.058M9.884 2.75h4.232a1.587 1.587 0 0 1 0 3.174h-4.232a1.587 1.587 0 0 1 0 -3.174ZM9.25 13.5L11.083 15.333L14.75 11.667",
 )
-export const ClockRefresh = glyph(
+export const ClockRefresh = /*#__PURE__*/ glyph(
   "ClockRefresh",
   "M3 12a9 9 0 1 1 9 9 9 9 0 0 1-6.364-2.636L3 15.75M3 20.25v-4.5h4.5M12 7.5V12l3 2",
 )
-export const Cloud01 = glyph(
+export const Cloud01 = /*#__PURE__*/ glyph(
   "Cloud01",
   "M6.72 18.605A3.96 3.96 0 0 1 5.949 10.76A6.072 6.072 0 0 1 18.051 10.76A3.96 3.96 0 0 1 17.28 18.605L6.72 18.605Z",
 )
-export const CloudOff = glyph(
+export const CloudOff = /*#__PURE__*/ glyph(
   "CloudOff",
   "M13.655 18.605L6.72 18.605A3.96 3.96 0 0 1 5.835 10.784M10.366 5.416A6.072 6.072 0 0 1 18.051 10.76A3.96 3.96 0 0 1 20.99 16.04M3.75 3.75L20.25 20.25",
 )
