@@ -10,25 +10,53 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import { ArrowLeft, ArrowRight, RotateCw, X } from "@/components/icons"
+import { ArrowLeft, ArrowRight, Moon, RotateCw, X } from "@/components/icons"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { useT } from "@/shared/i18n/client"
 import { RiExternalLinkLine, RiInboxLine } from "@/shared/ui/lucide-icons"
 import { PrefetchLink } from "@/components/prefetch-link"
+import { useRouter } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
 import {
   focusLead,
   hideLeads,
+  holeLead,
+  type Hole,
   inApp,
   leadState,
   onLeadState,
   type LeadState,
   navLead,
   showLead,
-  snapshotLead,
+  sleepLead,
 } from "../lib/desktop"
 import { hostOf, useLeadSites, type LeadSite } from "../model/data"
+
+/** Where an overlay lies (window px), with its corner, as the site's hole:
+ *  its box, and the size it settles at when it's still zooming in (a
+ *  transform scales the box, not its layout size). */
+function holeOf(node: Element): Hole | null {
+  const box = node.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0) return null
+  const el = node as HTMLElement
+  const w = Math.max(box.width, el.offsetWidth || 0)
+  const h = Math.max(box.height, el.offsetHeight || 0)
+  const cx = box.left + box.width / 2
+  const cy = box.top + box.height / 2
+  // The rounded panel: the element, or its first child (a positioner
+  // around the popup).
+  const radius = (e: Element | null) =>
+    e ? parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0 : 0
+  const r = radius(node) || radius(node.firstElementChild)
+  return {
+    x: Math.round(Math.min(box.left, cx - w / 2)),
+    y: Math.round(Math.min(box.top, cy - h / 2)),
+    width: Math.round(Math.max(box.width, w)),
+    height: Math.round(Math.max(box.height, h)),
+    radius: r,
+  }
+}
 
 /** Small overlays the native view would cover (it's always on top of the
  *  page): it steps aside while one of them overlaps it, a picture of the
@@ -42,6 +70,25 @@ const OVERLAYS = [
   '[role="menu"]',
   "[data-sonner-toast]",
 ].join(",")
+
+/** Next.js's own (development only, in its shadow root): its badge, its
+ *  menu, its toasts and error overlay. */
+const DEV_TOOLS = [
+  "[data-next-badge-root]",
+  "[data-nextjs-toast]",
+  "[data-nextjs-dialog-overlay]",
+  '[role="dialog"]',
+  '[role="menu"]',
+].join(",")
+
+/** What lies over the page: the overlays, and Next.js's (development). */
+function overlayNodes(): Element[] {
+  const nodes = [...document.querySelectorAll(OVERLAYS)]
+  for (const portal of document.querySelectorAll("nextjs-portal"))
+    if (portal.shadowRoot)
+      nodes.push(...portal.shadowRoot.querySelectorAll(DEV_TOOLS))
+  return nodes
+}
 
 /** Modals (⌘K, settings, confirms, the lightbox, any backdrop): the view
  *  goes at once and no picture stays under them (WebKit didn't blur it
@@ -91,9 +138,6 @@ export function LeadViewer({
   const area = useRef<HTMLDivElement>(null)
   // null: not tried yet; false: a browser, or an app build without Leads.
   const [native, setNative] = useState<boolean | null>(null)
-  // While an overlay needs the view hidden: a picture of the site in its
-  // place, so it looks frozen for a moment rather than gone (loading).
-  const [shot, setShot] = useState<string | null>(null)
 
   useEffect(() => {
     if (!site) return
@@ -108,7 +152,13 @@ export function LeadViewer({
     // The first placement opens the site and hands it the keys; later
     // ones (a resize, a side panel) leave the focus where it is.
     let opened = false
-    let covered: false | "small" | "modal" = false
+    // A modal over the page: the view is put away until it's gone.
+    let covered = false
+    // Where tooltips and menus lie over the site (window px): the site is
+    // cut open there and the page shows through, the site live around
+    // them. Hiding it for a picture of it instead blinked every time.
+    let holes: Hole[] = []
+    let holesKey = "[]"
     // The room side panels take from the site's left and right (px).
     let carve = { left: 0, right: 0 }
     const place = () => {
@@ -133,20 +183,50 @@ export function LeadViewer({
           : 0
         const squircle =
           typeof CSS !== "undefined" && CSS.supports("corner-shape", "squircle")
+        // The chrome's tint leaves the site's place (see globals.css).
+        const chrome = el.closest<HTMLElement>('[data-slot="sidebar-wrapper"]')
+        if (chrome) {
+          // Its fill as the page paints it (tint, alpha, gradient), for
+          // the layer that paints it around the site: read with that rule
+          // off for a moment (data-lead-probe).
+          // No transition meanwhile: it would read a colour halfway.
+          const transition = chrome.style.transition
+          chrome.style.transition = "none"
+          chrome.setAttribute("data-lead-probe", "")
+          const fill = getComputedStyle(chrome)
+          const color = fill.backgroundColor
+          const image = fill.backgroundImage
+          chrome.removeAttribute("data-lead-probe")
+          void chrome.offsetWidth
+          chrome.style.transition = transition
+          chrome.style.setProperty("--lead-chrome-color", color)
+          chrome.style.setProperty("--lead-chrome-image", image)
+          const at = chrome.getBoundingClientRect()
+          chrome.style.setProperty("--lead-x", `${r.left - at.left}px`)
+          chrome.style.setProperty("--lead-y", `${r.top - at.top}px`)
+          chrome.style.setProperty("--lead-w", `${r.width}px`)
+          chrome.style.setProperty("--lead-h", `${r.height}px`)
+        }
         const focus = !opened
         opened = true
         const shown = await showLead(site.id, site.url, site.name, {
-            x: r.left,
-            y: r.top,
-            width: r.width,
-            height: r.height,
-            radius: squircle ? css / 1.53 : css,
-            roundLeft:
-              carve.left > 0 ||
-              (sheetBox ? Math.abs(r.left - sheetBox.left) < 2 : false),
-            focus,
-          })
+          x: r.left,
+          y: r.top,
+          width: r.width,
+          height: r.height,
+          radius: squircle ? css / 1.53 : css,
+          roundLeft:
+            carve.left > 0 ||
+            (sheetBox ? Math.abs(r.left - sheetBox.left) < 2 : false),
+          focus,
+        })
         if (!gone) setNative(shown)
+        if (shown && !gone) {
+          // Cut before the view was made (or moved): again, now it's
+          // there; and measured again now the sheet has its size.
+          if (holes.length) void holeLead(site.id, holes)
+          recheck()
+        }
       })
     }
     const sizes = new ResizeObserver(place)
@@ -160,9 +240,10 @@ export function LeadViewer({
       check = requestAnimationFrame(() => {
         // A modal anywhere: the view goes now, no picture.
         if (document.querySelector(MODALS)) {
-          if (covered !== "modal") {
-            covered = "modal"
-            setShot(null)
+          if (!covered) {
+            covered = true
+            // The sheet's white back while the site is away.
+            el.setAttribute("data-lead-covered", "")
             void hideLeads()
           }
           return
@@ -175,7 +256,8 @@ export function LeadViewer({
         const room = { left: 0, right: 0 }
         for (const node of document.querySelectorAll(SIDES)) {
           const o = node.getBoundingClientRect()
-          if (o.width === 0 || o.right <= box.left || o.left >= box.right) continue
+          if (o.width === 0 || o.right <= box.left || o.left >= box.right)
+            continue
           if (o.left - box.left < box.right - o.right)
             room.left = Math.max(room.left, o.right + 8 - box.left)
           else room.right = Math.max(room.right, box.right - o.left + 8)
@@ -190,49 +272,37 @@ export function LeadViewer({
         }
         const left = box.left + carve.left
         const right = box.right - carve.right
-        const over = [...document.querySelectorAll(OVERLAYS)].some((node) => {
-          const o = node.getBoundingClientRect()
-          return (
-            o.width > 0 &&
-            o.right > left &&
-            o.left < right &&
-            o.bottom > box.top &&
-            o.top < box.bottom
-          )
-        })
-        const next = over ? "small" : false
-        if (next === covered) return
-        covered = next
-        if (over) {
-          // The picture first, then the view out of the way.
-          void snapshotLead(site.id).then(async (url) => {
-            // Closed again before the picture came, or another site is
-            // open now: drop it.
-            if (covered !== "small" || gone) {
-              if (url) URL.revokeObjectURL(url)
-              return
-            }
-            if (url) {
-              // The picture decoded and painted first, then the view goes:
-              // hiding it sooner showed the empty sheet for a moment (the
-              // tooltip "blinked" in).
-              const img = new Image()
-              img.src = url
-              await img.decode().catch(() => {})
-              setShot(url)
-              await new Promise((r) =>
-                requestAnimationFrame(() => requestAnimationFrame(r)),
-              )
-            }
-            if (covered === "small" && !gone) void hideLeads()
-          })
-        } else {
+        if (covered) {
+          // The modal is gone: the view comes back.
+          covered = false
+          el.removeAttribute("data-lead-covered")
           place()
-          // The view is back on top; drop the picture once it has painted.
-          window.setTimeout(() => {
-            if (!gone) setShot(null)
-          }, 120)
         }
+        const next: Hole[] = []
+        for (const node of overlayNodes()) {
+          const hole = holeOf(node)
+          if (
+            hole &&
+            hole.x + hole.width > left &&
+            hole.x < right &&
+            hole.y + hole.height > box.top &&
+            hole.y < box.bottom
+          )
+            next.push(hole)
+        }
+        const key = JSON.stringify(next)
+        if (key === holesKey) return
+        holes = next
+        holesKey = key
+        void holeLead(site.id, next).then((cut) => {
+          // An app build before holes: the site steps aside meanwhile.
+          if (cut || gone || covered) return
+          if (next.length) void hideLeads()
+          else place()
+        })
+        // Mid-animation (a tooltip zooming in) it's measured again once
+        // it has settled.
+        if (next.length) window.setTimeout(recheck, 180)
       })
     }
     const overlays = new MutationObserver(recheck)
@@ -262,19 +332,28 @@ export function LeadViewer({
       const box = el.getBoundingClientRect()
       const left = box.left + carve.left
       const right = box.right - carve.right
-      if (
+      const inside =
         e.clientX >= left &&
         e.clientX <= right &&
         e.clientY >= box.top &&
-        e.clientY <= box.bottom &&
-        performance.now() - handed > 300
-      ) {
+        e.clientY <= box.bottom
+      // Over a tooltip or menu cut into the site: the page keeps it.
+      const onHole = holes.some(
+        (h) =>
+          e.clientX >= h.x &&
+          e.clientX <= h.x + h.width &&
+          e.clientY >= h.y &&
+          e.clientY <= h.y + h.height,
+      )
+      if (inside && !onHole && performance.now() - handed > 300) {
         handed = performance.now()
         void focusLead(site.id)
       }
     }
     document.addEventListener("mousemove", onMove)
     place()
+    // What's over it already (Next.js's badge in development).
+    recheck()
     return () => {
       gone = true
       cancelAnimationFrame(frame)
@@ -288,18 +367,10 @@ export function LeadViewer({
       window.removeEventListener("focus", place)
       document.removeEventListener("visibilitychange", back)
       document.removeEventListener("mousemove", onMove)
+      if (holes.length) void holeLead(site.id, [])
       void hideLeads()
-      setShot(null)
     }
   }, [site])
-
-  // The picture's object URL is let go once it's replaced or dropped.
-  useEffect(
-    () => () => {
-      if (shot) URL.revokeObjectURL(shot)
-    },
-    [shot],
-  )
 
   if (isLoading || (!site && !isError && !sites))
     return (
@@ -387,20 +458,9 @@ export function LeadViewer({
         // the panel's resize grip keeps to the panel's side (globals.css).
         data-lead-view={native ? "" : undefined}
         className="relative flex min-h-0 flex-1"
-      >
-        {/* Nothing moving under the view (a spinner here repainted the
-            page every frame behind the site); a picture of it while an
-            overlay needs it out of the way. */}
-        {shot && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={shot}
-            alt=""
-            aria-hidden
-            className="absolute inset-0 size-full object-cover object-left-top"
-          />
-        )}
-      </div>
+        // Nothing moving under the view: a spinner here repainted the
+        // page every frame behind the site.
+      />
     </div>
   )
 }
@@ -410,6 +470,7 @@ export function LeadViewer({
  *  never fall over the site. */
 function LeadToolbar({ id, fallback }: { id: string; fallback: string }) {
   const t = useT("leads")
+  const router = useRouter()
   const [state, setState] = useState<LeadState | null>(null)
   // Read once, then the site's own reports (address, title, loading)
   // keep it current: nothing runs while the site sits still.
@@ -459,15 +520,44 @@ function LeadToolbar({ id, fallback }: { id: string; fallback: string }) {
     </Tooltip>
   )
   return (
-    <div className="border-border relative flex h-11 shrink-0 items-center gap-1.5 border-b px-2">
+    <div
+      data-lead-toolbar=""
+      className="border-border relative flex h-11 shrink-0 items-center gap-1.5 border-b px-2"
+    >
       {button(t("back"), "back", <ArrowLeft />, state ? !state.back : false)}
-      {button(t("forward"), "forward", <ArrowRight />, state ? !state.forward : false)}
+      {button(
+        t("forward"),
+        "forward",
+        <ArrowRight />,
+        state ? !state.forward : false,
+      )}
       {loading
         ? button(t("stop"), "stop", <X />)
         : button(t("reload"), "reload", <RotateCw />)}
       <span className="text-muted-foreground text-meta min-w-0 flex-1 truncate px-1.5">
         {shown}
       </span>
+      {/* Asleep: closed (its memory back) until it's opened again; the
+          page goes to the list meanwhile. */}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("sleep")}
+              className="text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                void sleepLead(id)
+                router.push("/leads")
+              }}
+            />
+          }
+        >
+          <Moon />
+        </TooltipTrigger>
+        <TooltipContent side="top">{t("sleep")}</TooltipContent>
+      </Tooltip>
       <Tooltip>
         <TooltipTrigger
           render={

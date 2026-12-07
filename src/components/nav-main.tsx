@@ -18,6 +18,9 @@ import { ChevronRight } from "@/components/icons"
 import { PrefetchLink } from "@/components/prefetch-link"
 import { useT } from "@/shared/i18n/client"
 import { ContextTarget } from "@/shared/context-menu"
+import type { CtxContext, CtxItems } from "@/shared/context-menu/types"
+
+type TargetItems = (ctx: CtxContext) => CtxItems | null | undefined
 import { usePathname } from "next/navigation"
 import { Fragment, memo, useEffect, useRef, useState } from "react"
 
@@ -69,6 +72,8 @@ export type NavMainItem = {
   badge?: number
   /** Something new here, without a count (e.g. Yang baru). */
   dot?: boolean
+  /** Its own rows in the right-click menu (e.g. a Leads site's Tidurkan). */
+  menu?: TargetItems
   /** Listed under it even when there's only one (a wiki page's subpages;
    *  a project's single tab is the project itself, so it isn't). */
   nestOne?: boolean
@@ -121,7 +126,12 @@ export const NavMain = memo(function NavMain({
               {slots?.[index]}
               <SidebarMenuItem>
                 {/* Right-click: Buka / Buka di tab baru / Salin link. */}
-                <ContextTarget type="nav" label={item.title} href={item.url}>
+                <ContextTarget
+                  type="nav"
+                  label={item.title}
+                  href={item.url}
+                  items={item.menu}
+                >
                   <SidebarMenuButton
                     tooltip={item.title}
                     // With the tabs listed, the active tab is highlighted instead.
@@ -159,7 +169,7 @@ export const NavMain = memo(function NavMain({
                         : t("navExpand", { name: item.title })
                     }
                     aria-expanded={open}
-                    className="text-muted-foreground top-1.5! right-1.5 [&_svg]:blend-ink"
+                    className="text-muted-foreground [&_svg]:blend-ink top-1.5! right-1.5"
                     onClick={() => {
                       // The current group remembers being closed; others
                       // just toggle for this visit.

@@ -12,14 +12,11 @@ import {
 } from "./hooks/use-event-visibility"
 import type { CalendarEvent, EventCategory, ViewMode } from "./types"
 import { filterEventsByRange, getViewRange } from "./utils"
+import { MonthView } from "./month-view"
 import { WeekView } from "./week-view"
 
-// Week is the default view and stays in the main chunk; the other views and
-// the event dialog load on demand.
-const MonthView = dynamic(
-  () => import("./month-view").then((m) => m.MonthView),
-  { loading: () => null },
-)
+// Month (the calendar's first view) and week stay in the main chunk; the
+// other views and the event dialog load on demand.
 const DayView = dynamic(() => import("./day-view").then((m) => m.DayView), {
   loading: () => null,
 })

@@ -1,6 +1,7 @@
 "use client"
 
 import { tauri } from "@/shared/lib/desktop-app"
+import { useEffect, useState } from "react"
 
 /**
  * Kretya Flow's lead web views (desktop/src-tauri/src/leads.rs): each site a
@@ -91,6 +92,70 @@ export async function closeLead(id: string) {
   } catch {}
 }
 
+/** Puts a site to sleep: its view closes (memory back; still signed in)
+ *  and it isn't loaded again, "Selalu aktif" or not, until it's opened. */
+export async function sleepLead(id: string) {
+  try {
+    await tauri()?.core.invoke("lead_sleep", { id })
+  } catch {}
+}
+
+/** The sites asleep now; [] outside the app or in a build without it. */
+export async function sleepingLeads(): Promise<string[]> {
+  try {
+    return ((await tauri()?.core.invoke("lead_sleeping")) as string[]) ?? []
+  } catch {
+    return []
+  }
+}
+
+/** Which sites are asleep, kept current by the app (`lead-sleep`). */
+export function useSleepingLeads(enabled = true): Set<string> {
+  const [asleep, setAsleep] = useState<Set<string>>(() => new Set())
+  useEffect(() => {
+    if (!enabled || !inApp()) return
+    let alive = true
+    void sleepingLeads().then((ids) => {
+      if (alive) setAsleep(new Set(ids))
+    })
+    const off = listen<{ id: string; asleep: boolean }>("lead-sleep", (e) =>
+      setAsleep((prev) => {
+        if (prev.has(e.id) === e.asleep) return prev
+        const next = new Set(prev)
+        if (e.asleep) next.add(e.id)
+        else next.delete(e.id)
+        return next
+      }),
+    )
+    return () => {
+      alive = false
+      off()
+    }
+  }, [enabled])
+  return asleep
+}
+
+/** A tooltip or menu over the site (window px, its corner radius). */
+export type Hole = {
+  x: number
+  y: number
+  width: number
+  height: number
+  radius: number
+}
+
+/** Cuts the site open where tooltips and menus lie over it (the page
+ *  shows through, and takes the mouse there); [] closes it again. False
+ *  in an app build without it. */
+export async function holeLead(id: string, holes: Hole[]) {
+  try {
+    await tauri()?.core.invoke("lead_holes", { id, holes })
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** The shown site takes the window's focus (hover and keys without a
  *  click). */
 export async function focusLead(id: string) {
@@ -162,27 +227,32 @@ export function unreadOf(title: string | null | undefined): number {
 export function onLeadState(
   cb: (id: string, state: LeadState) => void,
 ): () => void {
-  const listen = (
+  return listen<{ id: string; state: LeadState }>("lead-state", (p) =>
+    cb(p.id, p.state),
+  )
+}
+
+/** An app event's payloads until the returned function is called. */
+function listen<T>(name: string, cb: (payload: T) => void): () => void {
+  const on = (
     window as unknown as {
       __TAURI__?: {
         event?: {
           listen: (
             name: string,
-            handler: (e: { payload: { id: string; state: LeadState } }) => void,
+            handler: (e: { payload: T }) => void,
           ) => Promise<() => void>
         }
       }
     }
   ).__TAURI__?.event?.listen
-  if (!listen) return () => {}
+  if (!on) return () => {}
   let off: (() => void) | null = null
   let gone = false
-  void listen("lead-state", (e) => cb(e.payload.id, e.payload.state)).then(
-    (unlisten) => {
-      if (gone) unlisten()
-      else off = unlisten
-    },
-  )
+  void on(name, (e) => cb(e.payload)).then((unlisten) => {
+    if (gone) unlisten()
+    else off = unlisten
+  })
   return () => {
     gone = true
     off?.()

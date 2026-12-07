@@ -29,6 +29,9 @@ fn main() {
             "leads_reset",
             "lead_preload",
             "lead_sync",
+            "lead_sleep",
+            "lead_sleeping",
+            "lead_holes",
         ]),
     ))
     .expect("failed to run tauri-build");

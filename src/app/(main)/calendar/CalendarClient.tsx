@@ -326,11 +326,11 @@ const SANTUY = "Sharing Santuy"
  * The calendar: one page (it used to be two scopes, Saya and Project). Yours
  * and the team's together: your own events and invites, the team-wide work
  * events, leave, 1:1s, Sharing Santuy and task deadlines, each a filter
- * under "Kalender"; Timeline (the projects), Minggu and Bulan.
+ * under "Kalender"; Bulan (opens first), Timeline (the projects) and Minggu.
  */
 const CALENDAR = {
   basePath: "/calendar",
-  views: ["timeline", "week", "month"] as ViewMode[],
+  views: ["month", "timeline", "week"] as ViewMode[],
   categories: [
     "Personal",
     SANTUY,
@@ -870,7 +870,7 @@ function CalendarDataLayer({ level, userId }: CalendarClientProps) {
 export default function CalendarClient({ level, userId }: CalendarClientProps) {
   return (
     // Minggu first; the URL's view (/calendar/<view>) wins.
-    <CalendarProvider initialView="week">
+    <CalendarProvider initialView="month">
       <GoogleCalendarProvider>
         <CalendarDataLayer level={level} userId={userId} />
       </GoogleCalendarProvider>

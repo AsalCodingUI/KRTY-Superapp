@@ -210,6 +210,9 @@ struct Site {
     pinned: bool,
     /// In the studio's list (lead_sync), not a page of its own (Password).
     listed: bool,
+    /// Put to sleep from the page (lead_sleep): its view closed and stays
+    /// closed (not loaded again, even kept loaded) until it's opened.
+    asleep: bool,
     seen: std::time::Instant,
 }
 
@@ -241,6 +244,7 @@ fn remember(label_: &str, url: &str, name: Option<String>) -> bool {
                     name,
                     pinned: false,
                     listed: false,
+                    asleep: false,
                     seen: std::time::Instant::now(),
                 },
             );
@@ -264,6 +268,64 @@ fn is_pinned(label_: &str) -> bool {
         .and_then(|s| s.get(label_).map(|s| s.pinned))
         .unwrap_or(false)
 }
+
+fn is_asleep(label_: &str) -> bool {
+    SITES
+        .lock()
+        .ok()
+        .and_then(|s| s.get(label_).map(|s| s.asleep))
+        .unwrap_or(false)
+}
+
+/// Marks a site asleep or awake, telling the page (`lead-sleep`) when it
+/// changed.
+fn set_asleep(app: &AppHandle, label_: &str, asleep: bool) {
+    use tauri::Emitter;
+    let changed = SITES
+        .lock()
+        .ok()
+        .and_then(|mut s| {
+            let site = s.get_mut(label_)?;
+            let was = site.asleep;
+            site.asleep = asleep;
+            Some(was != asleep)
+        })
+        .unwrap_or(false);
+    if changed {
+        let id = label_.strip_prefix(PREFIX).unwrap_or(label_).to_string();
+        let _ = app.emit("lead-sleep", serde_json::json!({ "id": id, "asleep": asleep }));
+    }
+}
+
+/// The sites stay signed in. WebKit's tracking prevention (on in every
+/// app's web views) deletes what a site keeps through script (storage,
+/// IndexedDB, cookies set by script) after 7 days of use without a tap on
+/// it: Telegram and WhatsApp keep their sign-in there and asked for the
+/// QR code again, sites loaded in the background ("Selalu aktif") were
+/// never tapped at all. This app opens only the studio's own sites, so
+/// it's off (WebKit's private setting; nothing when it's gone).
+#[cfg(target_os = "macos")]
+pub fn keep_sign_ins() {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Bool};
+    use objc2::sel;
+    let Some(store_class) = AnyClass::get(c"WKWebsiteDataStore") else {
+        return;
+    };
+    unsafe {
+        let store: *mut AnyObject = msg_send![store_class, defaultDataStore];
+        if store.is_null() {
+            return;
+        }
+        let can: Bool = msg_send![store, respondsToSelector: sel!(_setResourceLoadStatisticsEnabled:)];
+        if can.as_bool() {
+            let _: () = msg_send![store, _setResourceLoadStatisticsEnabled: Bool::NO];
+        }
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn keep_sign_ins() {}
 
 /// Every 30 s:
 /// - a site whose page is gone (macOS ended its WebKit process under
@@ -289,7 +351,7 @@ pub fn watch(app: AppHandle) {
                     }
                     revive(&view, &site.home);
                 }
-                None if site.pinned && site.listed => {
+                None if site.pinned && site.listed && !site.asleep => {
                     // One at a time, as at start.
                     if preload(&app, &label_, &site.home).is_ok() {
                         std::thread::sleep(std::time::Duration::from_millis(1500));
@@ -523,11 +585,17 @@ pub fn lead_show(
     focus: Option<bool>,
 ) -> Result<(), String> {
     let target = label(&id);
+    // Asleep: only opening it (it takes the focus) wakes it; a placement
+    // update on the way out (the page leaving after Tidurkan) doesn't.
+    if focus == Some(false) && is_asleep(&target) {
+        return Ok(());
+    }
     hide_all_but(&app, Some(&target));
     if let Ok(mut shown) = SHOWN_LEAD.lock() {
         *shown = Some(target.clone());
     }
     let moved = remember(&target, &url, name);
+    set_asleep(&app, &target, false);
     mark_seen(&target);
     keep_recent(&app, &target);
     // An older page sends no `focus`: the site takes it, as before.
@@ -573,7 +641,7 @@ pub fn lead_preload(app: AppHandle, id: String, url: String, name: Option<String
 /// `target`'s view, made hidden at the window's size (nothing when it's
 /// there already).
 fn preload(app: &AppHandle, target: &str, url: &str) -> Result<(), String> {
-    if app.get_webview(target).is_some() {
+    if app.get_webview(target).is_some() || is_asleep(target) {
         return Ok(());
     }
     // The window's size, so the site lays out as it will be seen.
@@ -628,6 +696,7 @@ pub fn lead_sync(app: AppHandle, sites: Vec<ListedSite>) {
                 name: None,
                 pinned: false,
                 listed: true,
+                asleep: false,
                 seen: std::time::Instant::now(),
             });
             if site.home != listed.url {
@@ -657,7 +726,7 @@ pub fn lead_sync(app: AppHandle, sites: Vec<ListedSite>) {
         .iter()
         .filter(|s| s.pinned)
         .map(|s| (label(&s.id), s.url.clone()))
-        .filter(|(l, _)| app.get_webview(l).is_none())
+        .filter(|(l, _)| app.get_webview(l).is_none() && !is_asleep(l))
         .collect();
     if load.is_empty() {
         return;
@@ -943,18 +1012,41 @@ fn place(view: &tauri::Webview, rect: (f64, f64, f64, f64), (radius, left): (f64
                 let made: *mut AnyObject = msg_send![made, initWithFrame: NSRect::ZERO];
                 // The mouse entering / leaving the site moves the window's
                 // focus with it (wrap_class).
-                let options: usize = 0x01 | 0x80 | 0x200; // entered/exited, always, in visible rect
+                // entered/exited, mouse moved, always, in visible rect
+                let options: usize = 0x01 | 0x02 | 0x80 | 0x200;
                 let area: *mut AnyObject = msg_send![class!(NSTrackingArea), alloc];
                 let area: *mut AnyObject = msg_send![area, initWithRect: NSRect::ZERO, options: options, owner: made, userInfo: std::ptr::null_mut::<AnyObject>()];
                 let _: () = msg_send![made, addTrackingArea: area];
                 let _: () = msg_send![area, release];
                 let _: () = msg_send![made, setIdentifier: &*id];
                 let _: () = msg_send![made, setWantsLayer: Bool::YES];
-                // Above the app's page, where the web view was.
-                let _: () = msg_send![content, addSubview: made, positioned: 1isize, relativeTo: web];
+                // Under the app's page (see-through there, see globals.css):
+                // the page's tooltips, menus and dialogs lie over the site
+                // as over any part of it. A catcher over the page hands the
+                // site its clicks and scrolls (catcher_class). Without the
+                // page's view at hand, over it, as before.
+                let page = MAIN_WEB.load(std::sync::atomic::Ordering::Relaxed) as *mut AnyObject;
+                let page_here = !page.is_null() && {
+                    let parent: *mut AnyObject = msg_send![page, superview];
+                    parent == content
+                };
+                if page_here {
+                    let _: () = msg_send![content, addSubview: made, positioned: -1isize, relativeTo: page];
+                } else {
+                    let _: () = msg_send![content, addSubview: made, positioned: 1isize, relativeTo: web];
+                }
                 let _: () = msg_send![web, removeFromSuperview];
                 let _: () = msg_send![made, addSubview: web];
                 let _: () = msg_send![web, release];
+                if page_here {
+                    let catcher: *mut AnyObject = msg_send![catcher_class(), alloc];
+                    let catcher: *mut AnyObject = msg_send![catcher, initWithFrame: NSRect::ZERO];
+                    let _: () = msg_send![content, addSubview: catcher, positioned: 1isize, relativeTo: page];
+                    if let Ok(mut pairs) = CATCHERS.lock() {
+                        pairs.push((made as usize, catcher as usize));
+                    }
+                    let _: () = msg_send![catcher, release];
+                }
                 let _: () = msg_send![made, release];
                 // Whatever an older build set on the web view's own layer.
                 let layer: *mut AnyObject = msg_send![web, layer];
@@ -979,6 +1071,9 @@ fn place(view: &tauri::Webview, rect: (f64, f64, f64, f64), (radius, left): (f64
             };
             let frame = NSRect::new(NSPoint::new(x, top), NSSize::new(w, h));
             let _: () = msg_send![wrap, setFrame: frame];
+            if let Some(catcher) = catcher_of(wrap) {
+                let _: () = msg_send![catcher, setFrame: frame];
+            }
             let inner = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(w, h));
             let _: () = msg_send![web, setFrame: inner];
             // NSViewWidthSizable | NSViewHeightSizable
@@ -1110,6 +1205,154 @@ fn focus_page() {
     }
 }
 
+/// Where the shown site is cut open for the page's tooltips and menus
+/// (`lead_holes`), in the wrapper's superview's coordinates (as `hitTest:`
+/// gets them). One site shows at a time.
+#[cfg(target_os = "macos")]
+static HOLES: std::sync::Mutex<Vec<objc2_foundation::NSRect>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(target_os = "macos")]
+fn in_hole(point: objc2_foundation::NSPoint) -> bool {
+    HOLES.lock().map(|holes| {
+        holes.iter().any(|r| {
+            point.x >= r.origin.x
+                && point.x <= r.origin.x + r.size.width
+                && point.y >= r.origin.y
+                && point.y <= r.origin.y + r.size.height
+        })
+    })
+    .unwrap_or(false)
+}
+
+/// Whether a mouse event of the wrapper `this` is over a hole.
+#[cfg(target_os = "macos")]
+unsafe fn on_hole(this: *mut objc2::runtime::AnyObject, event: *mut objc2::runtime::AnyObject) -> bool {
+    use objc2::msg_send;
+    use objc2::runtime::AnyObject;
+    use objc2_foundation::NSPoint;
+    if event.is_null() {
+        return false;
+    }
+    let content: *mut AnyObject = msg_send![this, superview];
+    if content.is_null() {
+        return false;
+    }
+    let at: NSPoint = msg_send![event, locationInWindow];
+    let point: NSPoint = msg_send![content, convertPoint: at, fromView: std::ptr::null_mut::<AnyObject>()];
+    in_hole(point)
+}
+
+/// A tooltip or menu over a site (window CSS px, its corner radius).
+#[derive(serde::Deserialize, Clone, Copy)]
+pub struct Hole {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+/// Where the page's tooltips and menus lie over the site `id` (it's under
+/// the page): there the page keeps the clicks and the hover, the site
+/// gets them everywhere else. [] gives the site all of it again.
+#[tauri::command]
+pub fn lead_holes(app: AppHandle, id: String, holes: Vec<Hole>) {
+    let Some(view) = app.get_webview(&label(&id)) else { return };
+    #[cfg(target_os = "macos")]
+    let _ = view.with_webview(move |platform| unsafe {
+        use objc2::runtime::{AnyObject, Bool};
+        use objc2::msg_send;
+        use objc2_foundation::{NSPoint, NSRect, NSSize, NSString};
+        let web = platform.inner() as *mut AnyObject;
+        if web.is_null() {
+            return;
+        }
+        let wrap: *mut AnyObject = msg_send![web, superview];
+        if wrap.is_null() {
+            return;
+        }
+        let ident: *mut AnyObject = msg_send![wrap, identifier];
+        let id = NSString::from_str(WRAP);
+        if ident.is_null() || !{
+            let same: Bool = msg_send![ident, isEqualToString: &*id];
+            same.as_bool()
+        } {
+            return;
+        }
+        let content: *mut AnyObject = msg_send![wrap, superview];
+        if content.is_null() {
+            return;
+        }
+        let flipped: Bool = msg_send![content, isFlipped];
+        let bounds: NSRect = msg_send![content, bounds];
+        // In the superview's coordinates (AppKit's y runs up unless flipped).
+        let cut: Vec<NSRect> = holes
+            .iter()
+            .map(|h| {
+                let top = if flipped.as_bool() { h.y } else { bounds.size.height - h.y - h.height };
+                NSRect::new(NSPoint::new(h.x, top), NSSize::new(h.width, h.height))
+            })
+            .collect();
+        if let Ok(mut stored) = HOLES.lock() {
+            *stored = cut;
+        }
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = (view, holes);
+}
+
+/// Each site wrapper (under the page) and its catcher (over it), by
+/// pointer.
+#[cfg(target_os = "macos")]
+static CATCHERS: std::sync::Mutex<Vec<(usize, usize)>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(target_os = "macos")]
+fn catcher_of(wrap: *mut objc2::runtime::AnyObject) -> Option<*mut objc2::runtime::AnyObject> {
+    CATCHERS
+        .lock()
+        .ok()?
+        .iter()
+        .find(|(w, _)| *w == wrap as usize)
+        .map(|(_, c)| *c as *mut objc2::runtime::AnyObject)
+}
+
+/// A see-through view over the app's page, where a site (under the page)
+/// lies: clicks, scrolls and drags there go to the site, except over the
+/// page's tooltips and menus (`lead_holes`), and over nothing while the
+/// site is hidden (the page then).
+#[cfg(target_os = "macos")]
+fn catcher_class() -> &'static objc2::runtime::AnyClass {
+    use objc2::runtime::{AnyClass, AnyObject, ClassBuilder, Sel};
+    use objc2::{class, msg_send, sel};
+    use std::sync::OnceLock;
+    static CLASS: OnceLock<&'static AnyClass> = OnceLock::new();
+    CLASS.get_or_init(|| {
+        let mut builder = ClassBuilder::new(c"KrtyLeadCatcher", class!(NSView))
+            .expect("KrtyLeadCatcher is registered once");
+        unsafe extern "C-unwind" fn hit_test(this: *mut AnyObject, _cmd: Sel, point: objc2_foundation::NSPoint) -> *mut AnyObject {
+            if in_hole(point) {
+                return std::ptr::null_mut();
+            }
+            let wrap = CATCHERS
+                .lock()
+                .ok()
+                .and_then(|pairs| pairs.iter().find(|(_, c)| *c == this as usize).map(|(w, _)| *w));
+            match wrap {
+                // Its frame and the wrapper's are the same, in the same
+                // superview: the point as it is.
+                Some(wrap) => msg_send![wrap as *mut AnyObject, hitTest: point],
+                None => std::ptr::null_mut(),
+            }
+        }
+        unsafe {
+            builder.add_method(
+                sel!(hitTest:),
+                hit_test as unsafe extern "C-unwind" fn(*mut AnyObject, Sel, objc2_foundation::NSPoint) -> *mut AnyObject,
+            );
+        }
+        builder.register()
+    })
+}
+
 /// The wrapper's class: an NSView whose tracking area hands the focus to
 /// its site on entry and back to the page on exit.
 #[cfg(target_os = "macos")]
@@ -1121,7 +1364,10 @@ fn wrap_class() -> &'static objc2::runtime::AnyClass {
     CLASS.get_or_init(|| {
         let mut builder = ClassBuilder::new(c"KrtyLeadWrap", class!(NSView))
             .expect("KrtyLeadWrap is registered once");
-        unsafe extern "C-unwind" fn entered(this: *mut AnyObject, _cmd: Sel, _event: *mut AnyObject) {
+        unsafe extern "C-unwind" fn entered(this: *mut AnyObject, _cmd: Sel, event: *mut AnyObject) {
+            if on_hole(this, event) {
+                return;
+            }
             let subviews: *mut AnyObject = msg_send![this, subviews];
             let count: usize = msg_send![subviews, count];
             if count == 0 {
@@ -1135,6 +1381,31 @@ fn wrap_class() -> &'static objc2::runtime::AnyClass {
                 mark_page(true);
             }
         }
+        // Onto a tooltip or menu cut into the site (`lead_holes`): the page
+        // takes the focus (its hover, its keys); back onto the site, the
+        // site does.
+        unsafe extern "C-unwind" fn moved(this: *mut AnyObject, _cmd: Sel, event: *mut AnyObject) {
+            let subviews: *mut AnyObject = msg_send![this, subviews];
+            let count: usize = msg_send![subviews, count];
+            let window: *mut AnyObject = msg_send![this, window];
+            if count == 0 || window.is_null() {
+                return;
+            }
+            let web: *mut AnyObject = msg_send![subviews, objectAtIndex: 0usize];
+            let hidden: Bool = msg_send![web, isHidden];
+            if hidden.as_bool() {
+                return;
+            }
+            let first: *mut AnyObject = msg_send![window, firstResponder];
+            let hole = on_hole(this, event);
+            if hole && first == web {
+                focus_page();
+                mark_page(false);
+            } else if !hole && first != web && !HOLES.lock().map(|h| h.is_empty()).unwrap_or(true) {
+                let _: Bool = msg_send![window, makeFirstResponder: web];
+                mark_page(true);
+            }
+        }
         unsafe extern "C-unwind" fn exited(_this: *mut AnyObject, _cmd: Sel, _event: *mut AnyObject) {
             focus_page();
             mark_page(false);
@@ -1143,6 +1414,10 @@ fn wrap_class() -> &'static objc2::runtime::AnyClass {
         // on show, or preloaded) the empty wrapper let clicks through but
         // took every mouse move, so nothing on the page under it hovered.
         unsafe extern "C-unwind" fn hit_test(this: *mut AnyObject, _cmd: Sel, point: objc2_foundation::NSPoint) -> *mut AnyObject {
+            // A tooltip or menu cut into the site: the page under it.
+            if in_hole(point) {
+                return std::ptr::null_mut();
+            }
             let hit: *mut AnyObject = msg_send![super(&*this, class!(NSView)), hitTest: point];
             if hit == this { std::ptr::null_mut() } else { hit }
         }
@@ -1154,6 +1429,10 @@ fn wrap_class() -> &'static objc2::runtime::AnyClass {
             builder.add_method(
                 sel!(mouseEntered:),
                 entered as unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject),
+            );
+            builder.add_method(
+                sel!(mouseMoved:),
+                moved as unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject),
             );
             builder.add_method(
                 sel!(mouseExited:),
@@ -1528,6 +1807,10 @@ pub fn lead_hide(app: AppHandle) {
             mark_page(false);
         });
     }
+    #[cfg(target_os = "macos")]
+    if let Ok(mut holes) = HOLES.lock() {
+        holes.clear();
+    }
     hide_all_but(&app, None);
 }
 
@@ -1538,6 +1821,45 @@ pub fn lead_close(app: AppHandle, id: String) {
         sites.remove(&label(&id));
     }
     close_view(&app, &label(&id));
+}
+
+/// Puts a site to sleep: its view closes (its memory and WebKit process
+/// back; the sign-in stays in WebKit's store) and it isn't loaded again,
+/// kept loaded or not, until it's opened. Not removed: it stays in the list.
+#[tauri::command]
+pub fn lead_sleep(app: AppHandle, id: String) {
+    let target = label(&id);
+    if let Ok(mut sites) = SITES.lock() {
+        sites.entry(target.clone()).or_insert_with(|| Site {
+            home: String::new(),
+            name: None,
+            pinned: false,
+            listed: false,
+            asleep: false,
+            seen: std::time::Instant::now(),
+        });
+    }
+    if let Ok(mut shown) = SHOWN_LEAD.lock() {
+        if shown.as_deref() == Some(target.as_str()) {
+            *shown = None;
+        }
+    }
+    set_asleep(&app, &target, true);
+    close_view(&app, &target);
+}
+
+/// The sites asleep now (their ids).
+#[tauri::command]
+pub fn lead_sleeping() -> Vec<String> {
+    SITES
+        .lock()
+        .map(|s| {
+            s.iter()
+                .filter(|(_, site)| site.asleep)
+                .map(|(l, _)| l.strip_prefix(PREFIX).unwrap_or(l).to_string())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Closes a site's web view (it's still known: one kept loaded comes back).
@@ -1556,6 +1878,12 @@ fn close_view(app: &AppHandle, label_: &str) {
             if !wrap.is_null() {
                 let ident: *mut AnyObject = msg_send![wrap, identifier];
                 if !ident.is_null() {
+                    if let Some(catcher) = catcher_of(wrap) {
+                        let _: () = msg_send![catcher, removeFromSuperview];
+                    }
+                    if let Ok(mut pairs) = CATCHERS.lock() {
+                        pairs.retain(|(w, _)| *w != wrap as usize);
+                    }
                     let _: () = msg_send![wrap, removeFromSuperview];
                 }
             }

@@ -35,6 +35,9 @@
     "allow-lead-snapshot",
     "allow-leads-reset",
     "allow-lead-preload",
-    "allow-lead-sync"
+    "allow-lead-sync",
+    "allow-lead-sleep",
+    "allow-lead-sleeping",
+    "allow-lead-holes"
   ]
 }

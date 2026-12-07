@@ -2098,7 +2098,7 @@ dependencies = [
 
 [[package]]
 name = "krty-desktop"
-version = "0.3.13"
+version = "0.3.14"
 dependencies = [
  "block2",
  "objc2",

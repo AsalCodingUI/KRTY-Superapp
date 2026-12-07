@@ -1462,6 +1462,61 @@
   }
 }
 
+/* Kretya Flow lays a Leads site's native view under the page (leads.rs),
+   so the page's tooltips, menus and dialogs lie over it as over any part
+   of the page. The sheet is see-through there: its fill (the wrapper's,
+   the page's) leaves it, and the parts around it keep their own: the
+   panel beside it, the site's toolbar above it. While a dialog has the
+   site put away (data-lead-covered) the sheet is white again. */
+[data-slot="page-sheet"]:has([data-lead-view]:not([data-lead-covered])) {
+  & > div,
+  & [data-paper] {
+    background: transparent !important;
+  }
+  & > div > :not([data-paper]) {
+    background-color: color-mix(in oklab, var(--background) 85%, transparent);
+    border-top-left-radius: inherit;
+    border-bottom-left-radius: inherit;
+  }
+  & [data-lead-toolbar] {
+    background-color: var(--background);
+    border-top-left-radius: var(--c-tl, 0);
+    border-top-right-radius: var(--c-tr, 0);
+  }
+}
+/* The chrome's tint, over the whole window, too: painted behind it all
+   with the site's place left out (LeadViewer sets --lead-*). */
+[data-slot="sidebar-wrapper"]:not([data-lead-probe]):has(
+    [data-lead-view]:not([data-lead-covered])
+  ) {
+  position: relative;
+  background: transparent !important;
+  transition: none !important;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-color: var(--lead-chrome-color, var(--chrome));
+    background-image: var(--lead-chrome-image, none);
+    --lead-hole: linear-gradient(#000 0 0) var(--lead-x, 0) var(--lead-y, 0) /
+      var(--lead-w, 0) var(--lead-h, 0) no-repeat;
+    -webkit-mask: linear-gradient(#000 0 0), var(--lead-hole);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0), var(--lead-hole);
+    mask-composite: exclude;
+  }
+}
+.dark [data-slot="page-sheet"]:has([data-lead-view]:not([data-lead-covered])) {
+  & > div > :not([data-paper]) {
+    background-color: color-mix(in oklab, var(--surface) 85%, transparent);
+  }
+  & [data-lead-toolbar] {
+    background-color: var(--surface);
+  }
+}
+
 /* A Leads site's native view lies over the sheet, flush with the panel's
    hairline (Kretya Flow): the panel's resize grip, which straddles that
    hairline elsewhere, keeps to the panel's side, its line on the hairline

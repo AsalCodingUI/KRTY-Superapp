@@ -911,6 +911,9 @@ pub fn run() {
             leads::lead_snapshot,
             leads::lead_preload,
             leads::lead_sync,
+            leads::lead_sleep,
+            leads::lead_sleeping,
+            leads::lead_holes,
             leads::leads_reset
         ]);
     #[cfg(target_os = "macos")]
@@ -919,6 +922,8 @@ pub fn run() {
         .setup(move |app| {
             #[cfg(target_os = "macos")]
             no_app_nap();
+            // Leads sites keep their sign-ins (no tracking prevention).
+            leads::keep_sign_ins();
             // Leads sites whose page died in the background come back.
             leads::watch(app.handle().clone());
             // The app window: the whole web app.
