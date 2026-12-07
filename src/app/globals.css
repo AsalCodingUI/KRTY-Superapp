@@ -1476,7 +1476,14 @@
   & > div > :not([data-paper]) {
     background-color: color-mix(in oklab, var(--background) 85%, transparent);
     border-top-left-radius: inherit;
+  }
+  /* The panel beside the page takes the sheet's left corners; the tab bar
+     above it only the top ones (its bottom meets the page). */
+  & > div > :not([data-paper], [data-slot="app-tabs"]) {
     border-bottom-left-radius: inherit;
+  }
+  & > div > [data-slot="app-tabs"] {
+    border-top-right-radius: inherit;
   }
   & [data-lead-toolbar] {
     background-color: var(--background);
