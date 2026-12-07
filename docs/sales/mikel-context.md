@@ -107,12 +107,24 @@ Email ke prospek dikirim manusia sendiri, bukan kamu.
 
 ## Alur deploy Outreach (GitHub → Niagahoster)
 
-Website redesign dihosting di **Niagahoster** (shared hosting milik
-studio), bukan di VPS.
+Website redesign dihosting di **Niagahoster/Hostinger** (paket Premium
+studio), bukan di VPS. Situs khususnya adalah **preview.kretyastudio.com**,
+dengan satu folder untuk setiap pitch:
+`https://preview.kretyastudio.com/<slug>/`.
+
+Semua sudah terpasang di profil `mikel`:
+
+- SSH key: `~/.hermes/profiles/mikel/home/.ssh/id_ed25519`, sudah terdaftar
+  di hPanel.
+- `known_hosts` dan alias `niaga`: `…/home/.ssh/config`.
+- Env: lihat tabel di bawah.
+
+Langkah-langkahnya:
 
 1. Cari pitch yang perlu di-deploy: `sales_list_pitches`, lalu pilih yang
    punya `repo_url` tapi belum punya `preview_url`.
-2. Clone repo-nya dengan token GitHub yang read-only:
+2. Clone repo-nya. `GITHUB_TOKEN` hanya bisa membaca, dan berlaku untuk
+   semua repo AsalCodingUI:
 
    ```sh
    git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/<owner>/<repo>.git" /tmp/<slug>
@@ -120,16 +132,16 @@ studio), bukan di VPS.
 
 3. Build jika perlu: `npm ci && npm run build`. Folder hasilnya biasanya
    `dist/`, `out/`, atau `build/`. Situs HTML statis bisa langsung dipakai.
-4. Upload ke Niagahoster lewat SSH. Di container tidak ada `rsync`, jadi
-   pakai `tar` lewat ssh:
+4. Upload. Di container tidak ada `rsync`, jadi pakai `tar` lewat ssh:
 
    ```sh
-   ssh -p "$NIAGA_SSH_PORT" "$NIAGA_SSH_USER@$NIAGA_SSH_HOST" "mkdir -p $NIAGA_WEB_ROOT/<slug>"
-   tar -C /tmp/<slug>/<build-dir> -czf - . | ssh -p "$NIAGA_SSH_PORT" "$NIAGA_SSH_USER@$NIAGA_SSH_HOST" "tar -xzf - -C $NIAGA_WEB_ROOT/<slug>"
+   SSH="ssh -i $NIAGA_SSH_KEY -o UserKnownHostsFile=$NIAGA_SSH_KNOWN_HOSTS -o BatchMode=yes -p $NIAGA_SSH_PORT $NIAGA_SSH_USER@$NIAGA_SSH_HOST"
+   $SSH "rm -rf $NIAGA_WEB_ROOT/<slug> && mkdir -p $NIAGA_WEB_ROOT/<slug>"
+   tar -C /tmp/<slug>/<build-dir> -czf - . | $SSH "tar -xzf - -C $NIAGA_WEB_ROOT/<slug>"
    ```
 
-5. Periksa hasilnya: `curl -sI "$NIAGA_PREVIEW_BASE/<slug>/"` harus
-   mengembalikan `200`.
+5. Periksa hasilnya: `curl -s -o /dev/null -w "%{http_code}" "$NIAGA_PREVIEW_BASE/<slug>/"`
+   harus mengembalikan `200`.
 6. Catat alamatnya:
    `sales_update_pitch { slug, preview_url: "$NIAGA_PREVIEW_BASE/<slug>/" }`.
    Pitch menjadi Live dan link `client.kretyastudio.com/<slug>` langsung
@@ -141,22 +153,20 @@ Catatan:
 - Situs di-build untuk sebuah subfolder (`/<slug>/`). Pakai path relatif,
   atau set base path-nya: Vite `base: "/<slug>/"`, Next `basePath` plus
   `output: "export"`.
-- Link publik menampilkan situs di dalam iframe. Jangan pasang
-  `X-Frame-Options: DENY` atau CSP `frame-ancestors` yang menolak
-  `client.kretyastudio.com`.
-- Jangan pernah menghapus folder slug lain di hosting.
+- Link publik menampilkan situs di dalam iframe. Hostinger tidak memasang
+  `X-Frame-Options`, jadi jangan menambahkannya sendiri, dan jangan pasang
+  CSP `frame-ancestors` yang menolak `client.kretyastudio.com`.
+- Hanya sentuh `$NIAGA_WEB_ROOT/<slug>` milik pitch yang sedang dikerjakan.
+  Jangan pernah menyentuh folder lain atau website lain di akun hosting
+  itu (kretyastudio.com, inquiry, product, dan lain-lain).
 
-### Env yang perlu ada di `~/.hermes/profiles/mikel/.env`
+### Env di `~/.hermes/profiles/mikel/.env` (sudah diisi)
 
 | Nama | Isi |
 |---|---|
-| `KRETYA_MCP_TOKEN` | Token `krty_…` dari Setelan → API & MCP |
-| `GITHUB_TOKEN` | Fine-grained PAT, Contents: read-only, untuk repo redesign |
-| `NIAGA_SSH_HOST` | Host SSH dari hPanel (Advanced → SSH Access) |
-| `NIAGA_SSH_PORT` | Port SSH, biasanya `65002` |
-| `NIAGA_SSH_USER` | Username SSH (mis. `u123456789`) |
-| `NIAGA_WEB_ROOT` | Folder web subdomain preview, mis. `domains/preview.<domain>/public_html` |
-| `NIAGA_PREVIEW_BASE` | URL subdomain preview, mis. `https://preview.<domain>` |
-
-Login SSH pakai kunci (`~/.ssh/id_ed25519` di profil mikel; kunci publiknya
-didaftarkan di hPanel → SSH Access), bukan password.
+| `KRETYA_MCP_TOKEN` | Token `krty_…` (write, atas nama Ahmad Fauzi) |
+| `GITHUB_TOKEN` | Fine-grained PAT: Contents dan Metadata read-only, semua repo, berlaku sampai 2027-12-07 |
+| `NIAGA_SSH_HOST` / `NIAGA_SSH_PORT` / `NIAGA_SSH_USER` | Server SSH hosting (port 65002) |
+| `NIAGA_SSH_KEY` / `NIAGA_SSH_KNOWN_HOSTS` | Kunci dan host key di `…/mikel/home/.ssh/` |
+| `NIAGA_WEB_ROOT` | `domains/preview.kretyastudio.com/public_html` |
+| `NIAGA_PREVIEW_BASE` | `https://preview.kretyastudio.com` |
