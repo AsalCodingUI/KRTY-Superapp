@@ -1,7 +1,6 @@
 "use client"
 
 import { EmptyState } from "@/components/empty-state"
-import { Markdown } from "@/components/markdown"
 import { SegmentedControl } from "@/components/segmented-control"
 import {
   SplitPane,
@@ -22,14 +21,21 @@ import {
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { siteConfig } from "@/app/siteConfig"
+import { copyText } from "@/shared/context-menu"
 import { useDateLocale, useT } from "@/shared/i18n/client"
 import { RiSearchLine } from "@/shared/ui/lucide-icons"
 import {
   ArrowUpRight,
   Check,
   Clock,
+  Copy,
   Sparkles,
   TriangleAlert,
 } from "@/components/icons"
@@ -37,6 +43,7 @@ import { format, formatDistanceToNowStrict } from "date-fns"
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
+import { JobBrief } from "./JobBrief"
 import {
   FIT_LABEL,
   KIND_LABEL,
@@ -296,14 +303,36 @@ function JobDetail({
   return (
     <>
       {/* The bar, level with the list's title row: where it's from, and
-          a way to open it on the site. */}
-      <div className="border-border flex shrink-0 items-center gap-3 border-b px-6 pt-3 pb-3 lg:pt-5">
+          a way to copy its link or open it on the site (as Outreach). */}
+      <div className="border-border flex shrink-0 items-center gap-2 border-b px-6 pt-3 pb-3 lg:pt-5">
         <div className="text-muted-foreground text-meta flex h-9 min-w-0 flex-1 items-center gap-1.5">
           <span className="truncate">
             {SITE[job.source]} · {t(KIND_LABEL[job.kind])} ·{" "}
             {t("foundBy", { name: job.found_by, date: when(job.created_at) })}
           </span>
         </div>
+        {job.url && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("copyLink")}
+                  className="text-muted-foreground hover:text-foreground"
+                  onClick={async () =>
+                    job.url &&
+                    (await copyText(job.url)) &&
+                    toast.success(t("copied"))
+                  }
+                />
+              }
+            >
+              <Copy />
+            </TooltipTrigger>
+            <TooltipContent>{t("copyLink")}</TooltipContent>
+          </Tooltip>
+        )}
         {job.url && (
           <Button
             variant="outline"
@@ -343,16 +372,7 @@ function JobDetail({
             )}
           </div>
 
-          <section className="flex flex-col gap-2">
-            <h3 className="text-muted-foreground text-meta">{t("summary")}</h3>
-            {job.summary ? (
-              <Markdown className="text-foreground/90 text-sm leading-relaxed">
-                {job.summary}
-              </Markdown>
-            ) : (
-              <p className="text-muted-foreground text-sm">{t("noSummary")}</p>
-            )}
-          </section>
+          <JobBrief summary={job.summary} original={job.original_text} />
 
           <section className="flex flex-col gap-2">
             <h3 className="text-muted-foreground text-meta">{t("draft")}</h3>

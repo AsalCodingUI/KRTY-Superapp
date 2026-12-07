@@ -95,7 +95,10 @@ export type Job = {
   client_name: string | null
   budget: string | null
   posted_at: string | null
+  /** Mikel's write-up: Markdown in "## " sections (see JobBrief). */
   summary: string | null
+  /** The listing word for word, as posted. */
+  original_text: string | null
   fit: JobFit | null
   draft: string | null
   status: JobStatus
@@ -112,7 +115,7 @@ export type JobPatch = Partial<Pick<Job, "status" | "draft">>
 const DEAL_COLUMNS =
   "id, title, company, contact_name, source, stage, value, currency, url, notes, next_step_at, updated_at"
 const JOB_COLUMNS =
-  "id, source, kind, url, title, client_name, budget, posted_at, summary, fit, draft, status, status_note, found_by, approved_at, sent_at, deal_id, created_at"
+  "id, source, kind, url, title, client_name, budget, posted_at, summary, original_text, fit, draft, status, status_note, found_by, approved_at, sent_at, deal_id, created_at"
 
 export const salesKeys = {
   deals: ["sales", "deals"] as const,

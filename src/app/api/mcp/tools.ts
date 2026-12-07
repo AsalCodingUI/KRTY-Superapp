@@ -561,7 +561,7 @@ const slugify = (text: string) =>
     .slice(0, 40)
     .replace(/-+$/, "")
 const JOB_COLUMNS =
-  "id, source, kind, external_id, url, title, client_name, budget, posted_at, summary, fit, draft, status, status_note, approved_at, sent_at, deal_id, created_at"
+  "id, source, kind, external_id, url, title, client_name, budget, posted_at, summary, original_text, fit, draft, status, status_note, approved_at, sent_at, deal_id, created_at"
 
 const oneOf = (v: unknown, allowed: string[], name: string) => {
   const s = str(v)
@@ -601,7 +601,15 @@ function SALES_TOOLS(): Tool[] {
                 client_name: { type: "string" },
                 budget: { type: "string", description: 'e.g. "$500–1k"' },
                 posted_at: { type: "string", description: "ISO date" },
-                summary: { type: "string", description: "Markdown" },
+                summary: {
+                  type: "string",
+                  description:
+                    'Markdown, in Indonesian, in "## " sections (Inti brief, Kenapa cocok or Kenapa tidak ada draft, Risiko, Perlu dari tim)',
+                },
+                original_text: {
+                  type: "string",
+                  description: "The listing word for word, as posted",
+                },
                 fit: { type: "string", enum: JOB_FITS },
                 draft: { type: "string", description: "The reply to send" },
               },
@@ -627,6 +635,7 @@ function SALES_TOOLS(): Tool[] {
             posted_at:
               isoDate(str(raw.posted_at), "posted_at")?.toISOString() ?? null,
             summary: clip(raw.summary, 8000) ?? null,
+            original_text: clip(raw.original_text, 20000) ?? null,
             fit: oneOf(raw.fit, JOB_FITS, "fit") ?? null,
             draft: clip(raw.draft, 8000) ?? null,
           }
@@ -709,7 +718,7 @@ function SALES_TOOLS(): Tool[] {
     {
       name: "sales_update_job",
       description:
-        "Report on a job: status sent once the reply went out (it becomes a deal in the pipeline), failed with status_note if it couldn't be sent, or skipped. Can also revise a still-new job's summary or draft.",
+        "Report on a job: status sent once the reply went out (it becomes a deal in the pipeline), failed with status_note if it couldn't be sent, or skipped. Can also revise a still-new job's summary, original_text or draft.",
       write: true,
       inputSchema: {
         type: "object",
@@ -721,6 +730,7 @@ function SALES_TOOLS(): Tool[] {
           },
           status_note: { type: "string" },
           summary: { type: "string" },
+          original_text: { type: "string" },
           draft: { type: "string" },
         },
         required: ["id"],
@@ -738,6 +748,8 @@ function SALES_TOOLS(): Tool[] {
           patch.status_note = clip(a.status_note, 1000) ?? null
         if (a.summary !== undefined)
           patch.summary = clip(a.summary, 8000) ?? null
+        if (a.original_text !== undefined)
+          patch.original_text = clip(a.original_text, 20000) ?? null
         if (a.draft !== undefined) patch.draft = clip(a.draft, 8000) ?? null
         if (!Object.keys(patch).length) throw new ToolError("Nothing to change")
         const job = await rows(
