@@ -196,7 +196,12 @@ export function CircleCheckSolid({
  *  `line` keeps parts that stay lines (a handle). */
 export function solidGlyph(
   name: string,
-  { body, line, cutFill, cutLine }: {
+  {
+    body,
+    line,
+    cutFill,
+    cutLine,
+  }: {
     body: string
     line?: string
     cutFill?: string
@@ -221,7 +226,14 @@ export function solidGlyph(
         strokeLinejoin="round"
         {...props}
       >
-        <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <mask
+          id={id}
+          maskUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          width="24"
+          height="24"
+        >
           <rect x="0" y="0" width="24" height="24" fill="white" stroke="none" />
           {cutFill && <path d={cutFill} fill="black" stroke="black" />}
           {cutLine && <path d={cutLine} stroke="black" />}
@@ -258,6 +270,29 @@ export const LockSolid = solidGlyph("LockSolid", {
 export const BookClosedSolid = solidGlyph("BookClosedSolid", {
   body: "M7.103 2.75h9.794a3.265 3.265 0 0 1 3.265 3.265V15.809H6.559a2.721 2.721 0 0 0 -2.721 2.721V6.015a3.265 3.265 0 0 1 3.265 -3.265Z",
   line: "M20.162 15.809V18.529a2.721 2.721 0 0 1 -2.721 2.721H6.559a2.721 2.721 0 0 1 0 -5.441h13.603",
+})
+/** Sales: Inbox's box (the rail's square family) with a rising line and
+ *  its arrow. */
+export const SalesBox = glyph(
+  "SalesBox",
+  "M6.015 3.294H17.985A3.265 3.265 0 0 1 21.25 6.559V17.441A3.265 3.265 0 0 1 17.985 20.706H6.015A3.265 3.265 0 0 1 2.75 17.441V6.559A3.265 3.265 0 0 1 6.015 3.294ZM6.75 15.25L10.25 11.75L12.75 14.25L17.25 9.75M13.75 9.75H17.25V13.25",
+)
+/** SalesBox, solid: the box filled, the rising line cut out. */
+export const SalesBoxSolid = solidGlyph("SalesBoxSolid", {
+  body: "M6.015 3.294H17.985A3.265 3.265 0 0 1 21.25 6.559V17.441A3.265 3.265 0 0 1 17.985 20.706H6.015A3.265 3.265 0 0 1 2.75 17.441V6.559A3.265 3.265 0 0 1 6.015 3.294Z",
+  cutLine:
+    "M6.75 15.25L10.25 11.75L12.75 14.25L17.25 9.75M13.75 9.75H17.25V13.25",
+})
+/** Password: the same box with a masked field (three dots). */
+export const PasswordBox = glyph(
+  "PasswordBox",
+  "M6.015 3.294H17.985A3.265 3.265 0 0 1 21.25 6.559V17.441A3.265 3.265 0 0 1 17.985 20.706H6.015A3.265 3.265 0 0 1 2.75 17.441V6.559A3.265 3.265 0 0 1 6.015 3.294ZM8.2 12a0.45 0.45 0 1 1 -0.9 0 0.45 0.45 0 0 1 0.9 0ZM12.45 12a0.45 0.45 0 1 1 -0.9 0 0.45 0.45 0 0 1 0.9 0ZM16.7 12a0.45 0.45 0 1 1 -0.9 0 0.45 0.45 0 0 1 0.9 0Z",
+)
+/** PasswordBox, solid: the box filled, the dots cut out. */
+export const PasswordBoxSolid = solidGlyph("PasswordBoxSolid", {
+  body: "M6.015 3.294H17.985A3.265 3.265 0 0 1 21.25 6.559V17.441A3.265 3.265 0 0 1 17.985 20.706H6.015A3.265 3.265 0 0 1 2.75 17.441V6.559A3.265 3.265 0 0 1 6.015 3.294Z",
+  cutLine:
+    "M8.2 12a0.45 0.45 0 1 1 -0.9 0 0.45 0.45 0 0 1 0.9 0ZM12.45 12a0.45 0.45 0 1 1 -0.9 0 0.45 0.45 0 0 1 0.9 0ZM16.7 12a0.45 0.45 0 1 1 -0.9 0 0.45 0.45 0 0 1 0.9 0Z",
 })
 /** Inbox (Inbox01), solid: the tray filled, its notched line cut out. */
 export const InboxSolid = solidGlyph("InboxSolid", {

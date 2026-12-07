@@ -251,10 +251,29 @@ export const Heading3 = /*#__PURE__*/ icon(K.HeadingSquare, "Heading3")
 export const Heart = /*#__PURE__*/ icon(K.Heart, "Heart")
 export const Home = /*#__PURE__*/ icon(C.Home, "Home")
 export const HouseWindow = /*#__PURE__*/ icon(C.HouseWindow, "HouseWindow")
-export const HouseWindowSolid = /*#__PURE__*/ icon(C.HouseWindowSolid, "HouseWindowSolid")
-export const BriefcaseSolid = /*#__PURE__*/ icon(C.BriefcaseSolid, "BriefcaseSolid")
+export const HouseWindowSolid = /*#__PURE__*/ icon(
+  C.HouseWindowSolid,
+  "HouseWindowSolid",
+)
+export const BriefcaseSolid = /*#__PURE__*/ icon(
+  C.BriefcaseSolid,
+  "BriefcaseSolid",
+)
 export const InboxSolid = /*#__PURE__*/ icon(C.InboxSolid, "InboxSolid")
-export const BookClosedSolid = /*#__PURE__*/ icon(C.BookClosedSolid, "BookClosedSolid")
+export const SalesBox = /*#__PURE__*/ icon(C.SalesBox, "SalesBox")
+export const SalesBoxSolid = /*#__PURE__*/ icon(
+  C.SalesBoxSolid,
+  "SalesBoxSolid",
+)
+export const PasswordBox = /*#__PURE__*/ icon(C.PasswordBox, "PasswordBox")
+export const PasswordBoxSolid = /*#__PURE__*/ icon(
+  C.PasswordBoxSolid,
+  "PasswordBoxSolid",
+)
+export const BookClosedSolid = /*#__PURE__*/ icon(
+  C.BookClosedSolid,
+  "BookClosedSolid",
+)
 export const LockSolid = /*#__PURE__*/ icon(C.LockSolid, "LockSolid")
 export const IdCard = /*#__PURE__*/ icon(K.CreditCard01, "IdCard")
 export const Image = /*#__PURE__*/ icon(K.Image01, "Image")

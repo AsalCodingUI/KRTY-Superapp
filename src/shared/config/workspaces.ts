@@ -4,10 +4,12 @@ import {
   FolderKanban,
   HouseWindowSolid,
   InboxSolid,
-  LockSolid,
+  PasswordBox,
+  PasswordBoxSolid,
   Sparkles,
+  SalesBox,
+  SalesBoxSolid,
   Send,
-  Target,
 } from "@/components/icons"
 import { siteConfig } from "@/app/siteConfig"
 import type { MessageKey } from "@/shared/i18n/messages"
@@ -32,7 +34,6 @@ import {
   RiHome2Line,
   RiHouseWindowLine,
   RiInboxLine,
-  RiLockLine,
   RiSettings3Line,
   RiUserSmileLine,
   RiWalletLine,
@@ -270,7 +271,8 @@ export const workspaces: Workspace[] = [
     // a person approves before Mikel sends it (sales.sql, /api/mcp).
     id: "sales",
     name: "workspaceSales",
-    icon: Target,
+    icon: SalesBox,
+    activeIcon: SalesBoxSolid,
     can: isPmUp,
     items: () => [
       { name: "salesPipeline", href: links.sales, icon: FolderKanban },
@@ -307,11 +309,11 @@ export const workspaces: Workspace[] = [
     // Leads site. Stakeholders only.
     id: "vault",
     name: "workspaceVault",
-    icon: RiLockLine,
-    activeIcon: LockSolid,
+    icon: PasswordBox,
+    activeIcon: PasswordBoxSolid,
     can: isStakeholder,
     direct: true,
-    items: () => [{ name: "vaultOpen", href: links.vault, icon: RiLockLine }],
+    items: () => [{ name: "vaultOpen", href: links.vault, icon: PasswordBox }],
   },
 ]
 

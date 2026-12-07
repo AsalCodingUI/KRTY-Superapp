@@ -169,7 +169,12 @@ export function WikiShare({
           </Button>
         }
       />
-      <PopoverContent align="end" className="w-80 gap-3 p-3">
+      <PopoverContent
+        align="end"
+        // Options sit 8px in from the sides (p-3, -mx-1): their corners
+        // follow the popover's (rounded-nested), not a pill.
+        className="nest-rounded-popover w-80 gap-3 p-3 [--nest-p:8px]"
+      >
         <p className="text-sm font-medium">{t("shareTitle")}</p>
 
         {inherited ? (
@@ -213,7 +218,7 @@ export function WikiShare({
                 aria-checked={own === invited}
                 disabled={!canManage || busy}
                 onClick={() => own !== invited && void restrict(invited)}
-                className="rounded-control hover:bg-muted flex items-start gap-2.5 px-2 py-1.5 text-left disabled:pointer-events-none"
+                className="rounded-nested hover:bg-muted flex items-start gap-2.5 px-2 py-1.5 text-left disabled:pointer-events-none"
               >
                 <Icon className="mt-0.5 size-4 shrink-0" />
                 <span className="flex min-w-0 flex-1 flex-col">
