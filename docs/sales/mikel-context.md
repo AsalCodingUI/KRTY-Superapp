@@ -96,6 +96,11 @@ Apa yang bisa salah, misalnya budget, scope, syarat, atau pesaing.
 - **Teks asli** listing-nya (persis, tanpa diterjemahkan) diisi di field
   terpisah, `original_text`. Jangan ditaruh di `summary`. Di app, teks ini
   muncul di tab "Teks asli".
+- `original_text` hanya isi brief yang ditulis klien: judul, deskripsi,
+  kebutuhan, budget. Jangan ikut menyalin teks halaman di sekitarnya
+  (tombol Share / Post / Copy / Apply / Save Job / Visit Website, menu,
+  sidebar "Job Type / Location / Date posted", nama situs). Ambil dari
+  blok deskripsinya saja, bukan seluruh teks halaman.
 - Draft balasan tetap dalam bahasa Inggris.
 
 Draft yang baik: singkat, personal, bahasa Inggris, menyebut sesuatu yang

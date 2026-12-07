@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
         // Same metrics as TabsList (h-8, p-0.5: a 2px tray).
         "bg-accent dark:bg-muted text-muted-foreground relative h-8 items-center p-0.5",
         outer,
-        fitContent ? "inline-flex w-auto" : "flex w-full",
+        fitContent ? "inline-flex w-fit" : "flex w-full",
         disabled && "pointer-events-none opacity-50",
         className,
       )}

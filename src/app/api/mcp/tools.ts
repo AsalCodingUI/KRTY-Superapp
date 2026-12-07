@@ -571,6 +571,24 @@ const oneOf = (v: unknown, allowed: string[], name: string) => {
 }
 const clip = (v: unknown, max: number) => opt(v)?.slice(0, max)
 
+/** Buttons and labels a page scrape drags in around a listing ("Share",
+ *  "Apply for this position", "Save Job"…): whole lines only, so text in
+ *  the brief itself is never touched. */
+const PAGE_CHROME =
+  /^(share|post|copy|copy link|save|save job|saved|report|report job|apply|apply now|apply for this (position|job)|apply on [\w. ]+|visit website|sign in|log in|sign up|follow|message|contact|back|more|show more|see more|read more|ends in \d+ days?)$/i
+
+function listingText(v: unknown) {
+  const text = clip(v, 20000)
+  if (!text) return null
+  const kept = text
+    .split("\n")
+    .filter((line) => !PAGE_CHROME.test(line.trim()))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+  return kept || null
+}
+
 /**
  * Sales (PMs and stakeholders): the jobs an agent finds on Dribbble and
  * Behance, with a summary and a draft reply that a person approves in the
@@ -608,7 +626,8 @@ function SALES_TOOLS(): Tool[] {
                 },
                 original_text: {
                   type: "string",
-                  description: "The listing word for word, as posted",
+                  description:
+                    "The brief as the client wrote it, word for word: title, description, requirements, budget. Not the page around it (buttons, nav, share/apply/save links, sidebar facts)",
                 },
                 fit: { type: "string", enum: JOB_FITS },
                 draft: { type: "string", description: "The reply to send" },
@@ -635,7 +654,7 @@ function SALES_TOOLS(): Tool[] {
             posted_at:
               isoDate(str(raw.posted_at), "posted_at")?.toISOString() ?? null,
             summary: clip(raw.summary, 8000) ?? null,
-            original_text: clip(raw.original_text, 20000) ?? null,
+            original_text: listingText(raw.original_text),
             fit: oneOf(raw.fit, JOB_FITS, "fit") ?? null,
             draft: clip(raw.draft, 8000) ?? null,
           }
@@ -749,7 +768,7 @@ function SALES_TOOLS(): Tool[] {
         if (a.summary !== undefined)
           patch.summary = clip(a.summary, 8000) ?? null
         if (a.original_text !== undefined)
-          patch.original_text = clip(a.original_text, 20000) ?? null
+          patch.original_text = listingText(a.original_text)
         if (a.draft !== undefined) patch.draft = clip(a.draft, 8000) ?? null
         if (!Object.keys(patch).length) throw new ToolError("Nothing to change")
         const job = await rows(
