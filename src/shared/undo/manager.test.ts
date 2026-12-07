@@ -149,8 +149,12 @@ describe("shortcuts", () => {
   it("maps the keys", () => {
     expect(undoKey(key({ key: "z", metaKey: true }))).toBe("undo")
     expect(undoKey(key({ key: "z", ctrlKey: true }))).toBe("undo")
-    expect(undoKey(key({ key: "Z", metaKey: true, shiftKey: true }))).toBe("redo")
-    expect(undoKey(key({ key: "Z", ctrlKey: true, shiftKey: true }))).toBe("redo")
+    expect(undoKey(key({ key: "Z", metaKey: true, shiftKey: true }))).toBe(
+      "redo",
+    )
+    expect(undoKey(key({ key: "Z", ctrlKey: true, shiftKey: true }))).toBe(
+      "redo",
+    )
     expect(undoKey(key({ key: "y", ctrlKey: true }))).toBe("redo")
     expect(undoKey(key({ key: "z" }))).toBeNull()
     expect(undoKey(key({ key: "z", metaKey: true, altKey: true }))).toBeNull()

@@ -7,7 +7,8 @@ type Values = Record<string, unknown>
 export function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (a == null || b == null) return a == null && b == null
-  if (typeof a === "number" || typeof b === "number") return Number(a) === Number(b)
+  if (typeof a === "number" || typeof b === "number")
+    return Number(a) === Number(b)
   if (typeof a === "object" || typeof b === "object")
     return JSON.stringify(a) === JSON.stringify(b)
   return String(a) === String(b)

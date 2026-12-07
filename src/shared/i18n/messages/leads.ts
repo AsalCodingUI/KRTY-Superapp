@@ -8,7 +8,8 @@ const id = {
   namePlaceholder: "mis. LinkedIn",
   url: "Alamat",
   urlPlaceholder: "https://…",
-  urlInvalid: "Alamatnya harus https:// dengan domain lengkap (mis. mail.google.com)",
+  urlInvalid:
+    "Alamatnya harus https:// dengan domain lengkap (mis. mail.google.com)",
   save: "Simpan",
   studio: "Default studio",
   mine: "Punya saya",
@@ -59,7 +60,8 @@ const en: Record<keyof typeof id, string> = {
   namePlaceholder: "e.g. LinkedIn",
   url: "Address",
   urlPlaceholder: "https://…",
-  urlInvalid: "The address must be https:// with a full domain (e.g. mail.google.com)",
+  urlInvalid:
+    "The address must be https:// with a full domain (e.g. mail.google.com)",
   save: "Save",
   studio: "Studio default",
   mine: "Mine",
@@ -68,7 +70,8 @@ const en: Record<keyof typeof id, string> = {
   hidden: "Hidden",
   remove: "Remove",
   removeTitle: "Remove “{name}”?",
-  removeDesc: "It leaves Leads and closes in the app. Its sign-in stays on this Mac.",
+  removeDesc:
+    "It leaves Leads and closes in the app. Its sign-in stays on this Mac.",
   rename: "Edit site",
   builtInNote:
     "These are the built-in sites. Adding, editing and removing sites turns on once the lead_sources migration has run.",

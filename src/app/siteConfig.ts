@@ -18,6 +18,7 @@ export const siteConfig = {
     teams: "/teams",
     calendar: "/calendar",
     leads: "/leads",
+    sales: "/sales",
     wiki: "/wiki",
     vault: "/vault",
     settings: {

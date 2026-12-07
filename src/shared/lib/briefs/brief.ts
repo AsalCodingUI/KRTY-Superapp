@@ -85,7 +85,9 @@ export function answerValues(
 export function answerText(question: BriefQuestion, answers: BriefAnswers) {
   const values = answerValues(question, answers)
   if ((question.type === "scale" || question.type === "rating") && values[0])
-    return [`${values[0]} / ${question.max ?? (question.type === "scale" ? 10 : 5)}`]
+    return [
+      `${values[0]} / ${question.max ?? (question.type === "scale" ? 10 : 5)}`,
+    ]
   return values
 }
 

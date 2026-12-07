@@ -1,5 +1,9 @@
 import { DEFAULT_LOCALE_HEADER, LOCALE_COOKIE } from "@/shared/i18n/config"
-import { isClientHost, isClientPath } from "@/shared/lib/client-site"
+import {
+  isClientHost,
+  isClientPath,
+  pitchSlugOf,
+} from "@/shared/lib/client-site"
 import { renameLegacyParams } from "@/shared/lib/url-params"
 import {
   accessLevel,
@@ -120,6 +124,15 @@ async function writePermissionCache(
 export async function middleware(request: NextRequest) {
   // The public client site only serves the portal and shared reports; the
   // rest of the app isn't there (it's reached over the VPN).
+  if (isClientHost(request.headers.get("host"))) {
+    // client.kretyastudio.com/aracor → the pitch at /o/aracor.
+    const slug = pitchSlugOf(request.nextUrl.pathname)
+    if (slug) {
+      const target = request.nextUrl.clone()
+      target.pathname = `/o/${slug}`
+      return NextResponse.rewrite(target)
+    }
+  }
   if (
     isClientHost(request.headers.get("host")) &&
     !isClientPath(request.nextUrl.pathname)
@@ -174,6 +187,8 @@ export async function middleware(request: NextRequest) {
   const isClientPortal = url.pathname.startsWith("/p/")
   // A brief the client fills (/b/<token>): its secret link is the key.
   const isClientBrief = url.pathname.startsWith("/b/")
+  // A redesign pitch's public page (/o/<slug>; /<slug> on the client host).
+  const isPitch = url.pathname.startsWith("/o/")
   // The desktop app's window: it shows its own sign-in screen.
   const isDesktopApp = url.pathname === "/desktop"
   // Link-preview cards (opengraph-image / twitter-image, any segment):
@@ -188,6 +203,7 @@ export async function middleware(request: NextRequest) {
     isSharedReport ||
     isClientPortal ||
     isClientBrief ||
+    isPitch ||
     isDesktopApp ||
     isShareCard
 

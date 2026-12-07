@@ -13,6 +13,10 @@ const id = {
   vaultOpen: "Brankas password",
   leadsManage: "Kelola situs",
   leadsSites: "Situs",
+  workspaceSales: "Sales",
+  salesPipeline: "Pipeline",
+  salesJobs: "Jobs",
+  salesOutreach: "Outreach",
 
   home: "Beranda",
   calendar: "Kalender",
@@ -79,6 +83,10 @@ const en: Record<keyof typeof id, string> = {
   vaultOpen: "Password vault",
   leadsManage: "Manage sites",
   leadsSites: "Sites",
+  workspaceSales: "Sales",
+  salesPipeline: "Pipeline",
+  salesJobs: "Jobs",
+  salesOutreach: "Outreach",
 
   home: "Home",
   calendar: "Calendar",

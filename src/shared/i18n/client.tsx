@@ -97,6 +97,8 @@ const routeLoaders: Record<RouteNamespace, () => Promise<Dictionary>> = {
     import("./messages/invoices").then(
       (m) => m.invoices as unknown as Dictionary,
     ),
+  sales: () =>
+    import("./messages/sales").then((m) => m.sales as unknown as Dictionary),
   leads: () =>
     import("./messages/leads").then((m) => m.leads as unknown as Dictionary),
   processes: () =>

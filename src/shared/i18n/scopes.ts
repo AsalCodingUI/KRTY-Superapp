@@ -25,6 +25,7 @@ export const ROUTE_NAMESPACES = [
   "invoices",
   "leads",
   "processes",
+  "sales",
   "santuy",
   "settings",
   "whatsNew",

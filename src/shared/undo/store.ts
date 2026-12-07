@@ -1,7 +1,11 @@
 "use client"
 
 import { useSyncExternalStore } from "react"
-import { createUndoManager, type UndoAction, type UndoSnapshot } from "./manager"
+import {
+  createUndoManager,
+  type UndoAction,
+  type UndoSnapshot,
+} from "./manager"
 
 /** This tab's stack. */
 export const undoManager = createUndoManager({ limit: 50 })

@@ -27,6 +27,7 @@ import { undo } from "./undo"
 import { prefs } from "./prefs"
 import { briefs } from "./briefs"
 import { leads } from "./leads"
+import { sales } from "./sales"
 import { wiki } from "./wiki"
 
 /**
@@ -63,6 +64,7 @@ export const messages = {
   prefs,
   briefs,
   leads,
+  sales,
   wiki,
 }
 

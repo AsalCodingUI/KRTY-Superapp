@@ -1,10 +1,13 @@
 import {
   BookClosedSolid,
   BriefcaseSolid,
+  FolderKanban,
   HouseWindowSolid,
   InboxSolid,
   LockSolid,
   Sparkles,
+  Send,
+  Target,
 } from "@/components/icons"
 import { siteConfig } from "@/app/siteConfig"
 import type { MessageKey } from "@/shared/i18n/messages"
@@ -46,6 +49,7 @@ export type WorkspaceId =
   | "personal"
   | "project"
   | "leads"
+  | "sales"
   | "wiki"
   | "vault"
 
@@ -98,8 +102,7 @@ const isAdmin = (p: WorkspaceProfile) => isAdminRole(p.role)
 /** PMs and stakeholders (access.ts PM_UP). */
 const isPmUp = (p: WorkspaceProfile) => accessLevel(p) !== "employee"
 /** Stakeholders only (access.ts STAKEHOLDER). */
-const isStakeholder = (p: WorkspaceProfile) =>
-  accessLevel(p) === "stakeholder"
+const isStakeholder = (p: WorkspaceProfile) => accessLevel(p) === "stakeholder"
 const links = siteConfig.baseLinks
 
 /**
@@ -259,6 +262,21 @@ export const workspaces: Workspace[] = [
         icon: RiBankCardLine,
         can: isPmUp,
       },
+    ],
+  },
+  {
+    // Sales: the deal pipeline (board), and the jobs Mikel (Hermes) finds
+    // on Dribbble and Behance, each with a summary and a draft reply that
+    // a person approves before Mikel sends it (sales.sql, /api/mcp).
+    id: "sales",
+    name: "workspaceSales",
+    icon: Target,
+    can: isPmUp,
+    items: () => [
+      { name: "salesPipeline", href: links.sales, icon: FolderKanban },
+      { name: "salesJobs", href: `${links.sales}/jobs`, icon: Sparkles },
+      // The manual pitch: redesign a site, send the prospect a link.
+      { name: "salesOutreach", href: `${links.sales}/outreach`, icon: Send },
     ],
   },
   {

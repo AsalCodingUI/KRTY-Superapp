@@ -238,10 +238,11 @@ export function SidebarNotices() {
       {visible.length > 0 && (
         <div
           data-slot="sidebar-notices"
-          // pb-1: 4px to What's new, the step between sidebar sections.
+          // pb-3: the same 12px below the cards as beside them (px-3);
+          // from md up nothing follows them (the footer is on the rail).
           // Short windows (< 700px tall) drop them: the fixed top already
           // takes ~290px, and the cards would leave the list a sliver.
-          className="flex flex-col gap-2 px-3 pb-1 group-data-[collapsible=icon]:hidden [@media(max-height:699px)]:hidden"
+          className="flex flex-col gap-2 px-3 pb-3 group-data-[collapsible=icon]:hidden [@media(max-height:699px)]:hidden"
         >
           {visible.map(({ id, priority: _p, element: _e, ...card }) => (
             <SidebarNoticeCard key={id} {...card} />

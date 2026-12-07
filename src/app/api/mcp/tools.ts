@@ -535,3 +535,396 @@ export const TOOLS: Tool[] = [
     },
   },
 ]
+
+const JOB_SOURCES = ["dribbble", "behance", "other"]
+const JOB_KINDS = ["job", "message", "follow_up"]
+const JOB_FITS = ["high", "medium", "low"]
+const DEAL_SOURCES = [
+  "dribbble",
+  "behance",
+  "outreach",
+  "email",
+  "referral",
+  "website",
+  "other",
+]
+const DEAL_STAGES = [
+  "prospect",
+  "contacted",
+  "replied",
+  "won",
+  "lost",
+]
+const PITCH_STAGES = ["found", "redesign", "live", "sent", "replied", "closed"]
+const JOB_COLUMNS =
+  "id, source, kind, external_id, url, title, client_name, budget, posted_at, summary, fit, draft, status, status_note, approved_at, sent_at, deal_id, created_at"
+
+const oneOf = (v: unknown, allowed: string[], name: string) => {
+  const s = str(v)
+  if (s && !allowed.includes(s))
+    throw new ToolError(`"${name}" must be one of: ${allowed.join(", ")}`)
+  return s || undefined
+}
+const clip = (v: unknown, max: number) => opt(v)?.slice(0, max)
+
+/**
+ * Sales (PMs and stakeholders): the jobs an agent finds on Dribbble and
+ * Behance, with a summary and a draft reply that a person approves in the
+ * app (Sales → Jobs); the agent then sends the approved ones and marks them
+ * sent (a sent job becomes a deal in "contacted"). And the pipeline itself.
+ */
+function SALES_TOOLS(): Tool[] {
+  return [
+    {
+      name: "sales_add_jobs",
+      description:
+        "Add jobs or messages found on Dribbble / Behance to Sales → Jobs, each with a summary (Markdown: facts, inferences, unknowns) and a draft reply for a person to review. Pass external_id (the site's job or thread id) so a job isn't added twice: one already there is updated while it's still new, and left alone once someone has acted on it. Nothing is sent: people approve drafts in the app, then sales_list_jobs (status approved) gives you what to send.",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          jobs: {
+            type: "array",
+            description: "Up to 50",
+            items: {
+              type: "object",
+              properties: {
+                source: { type: "string", enum: JOB_SOURCES },
+                kind: { type: "string", enum: JOB_KINDS },
+                external_id: { type: "string" },
+                url: { type: "string" },
+                title: { type: "string" },
+                client_name: { type: "string" },
+                budget: { type: "string", description: 'e.g. "$500–1k"' },
+                posted_at: { type: "string", description: "ISO date" },
+                summary: { type: "string", description: "Markdown" },
+                fit: { type: "string", enum: JOB_FITS },
+                draft: { type: "string", description: "The reply to send" },
+              },
+              required: ["source", "title"],
+            },
+          },
+        },
+        required: ["jobs"],
+      },
+      run: async (a, { db }) => {
+        const jobs = Array.isArray(a.jobs) ? a.jobs.slice(0, 50) : []
+        if (!jobs.length) throw new ToolError('"jobs" is empty')
+        const out: { title: string; id?: string; result: string }[] = []
+        for (const raw of jobs as Args[]) {
+          const row = {
+            source: oneOf(raw.source, JOB_SOURCES, "source") ?? "other",
+            kind: oneOf(raw.kind, JOB_KINDS, "kind") ?? "job",
+            external_id: clip(raw.external_id, 200) ?? null,
+            url: clip(raw.url, 500) ?? null,
+            title: need(str(raw.title), "title").slice(0, 200),
+            client_name: clip(raw.client_name, 120) ?? null,
+            budget: clip(raw.budget, 120) ?? null,
+            posted_at:
+              isoDate(str(raw.posted_at), "posted_at")?.toISOString() ?? null,
+            summary: clip(raw.summary, 8000) ?? null,
+            fit: oneOf(raw.fit, JOB_FITS, "fit") ?? null,
+            draft: clip(raw.draft, 8000) ?? null,
+          }
+          const existing: { id: string; status: string } | null =
+            row.external_id
+              ? await rows<{ id: string; status: string } | null>(
+                  db
+                    .from("sales_jobs")
+                    .select("id, status")
+                    .eq("source", row.source)
+                    .eq("external_id", row.external_id)
+                    .maybeSingle(),
+                )
+              : null
+          if (existing && existing.status !== "new") {
+            out.push({
+              title: row.title,
+              id: existing.id,
+              result: `kept (${existing.status})`,
+            })
+            continue
+          }
+          const saved = existing
+            ? await rows<{ id: string } | null>(
+                db
+                  .from("sales_jobs")
+                  .update(row)
+                  .eq("id", existing.id)
+                  .select("id")
+                  .single(),
+              )
+            : await rows<{ id: string } | null>(
+                db.from("sales_jobs").insert(row).select("id").single(),
+              )
+          out.push({
+            title: row.title,
+            id: saved?.id,
+            result: existing ? "updated" : "added",
+          })
+        }
+        return out
+      },
+    },
+    {
+      name: "sales_list_jobs",
+      description:
+        "Jobs in Sales → Jobs. Default: the approved ones, waiting for you to send (oldest approval first): send each draft exactly as written, then call sales_update_job with status sent (or failed with a note).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["new", "approved", "sent", "skipped", "failed"],
+            description: "Default approved",
+          },
+          source: { type: "string", enum: JOB_SOURCES },
+          limit: { type: "number", description: "Default 20, max 100" },
+        },
+      },
+      run: async (a, { db }) => {
+        const status =
+          oneOf(
+            a.status,
+            ["new", "approved", "sent", "skipped", "failed"],
+            "status",
+          ) ?? "approved"
+        let q = db
+          .from("sales_jobs")
+          .select(JOB_COLUMNS)
+          .eq("status", status)
+          .order(status === "approved" ? "approved_at" : "created_at", {
+            ascending: status === "approved",
+          })
+          .limit(num(a.limit, 20, 100))
+        const source = oneOf(a.source, JOB_SOURCES, "source")
+        if (source) q = q.eq("source", source)
+        return rows(q)
+      },
+    },
+    {
+      name: "sales_update_job",
+      description:
+        "Report on a job: status sent once the reply went out (it becomes a deal in the pipeline), failed with status_note if it couldn't be sent, or skipped. Can also revise a still-new job's summary or draft.",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          status: {
+            type: "string",
+            enum: ["new", "sent", "failed", "skipped"],
+          },
+          status_note: { type: "string" },
+          summary: { type: "string" },
+          draft: { type: "string" },
+        },
+        required: ["id"],
+      },
+      run: async (a, { db }) => {
+        const id = need(str(a.id), "id")
+        const patch: Record<string, unknown> = {}
+        const status = oneOf(
+          a.status,
+          ["new", "sent", "failed", "skipped"],
+          "status",
+        )
+        if (status) patch.status = status
+        if (a.status_note !== undefined)
+          patch.status_note = clip(a.status_note, 1000) ?? null
+        if (a.summary !== undefined)
+          patch.summary = clip(a.summary, 8000) ?? null
+        if (a.draft !== undefined) patch.draft = clip(a.draft, 8000) ?? null
+        if (!Object.keys(patch).length) throw new ToolError("Nothing to change")
+        const job = await rows(
+          db
+            .from("sales_jobs")
+            .update(patch)
+            .eq("id", id)
+            .select(JOB_COLUMNS)
+            .maybeSingle(),
+        )
+        if (!job) throw new ToolError("Job not found")
+        return job
+      },
+    },
+    {
+      name: "sales_list_deals",
+      description:
+        "The sales pipeline: deals with stage (prospect, contacted, replied, won, lost; set replied when the client answers), value, source and next follow-up date. Filter by stage.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          stage: { type: "string", enum: DEAL_STAGES },
+          limit: { type: "number", description: "Default 100, max 300" },
+        },
+      },
+      run: async (a, { db }) => {
+        let q = db
+          .from("sales_deals")
+          .select(
+            "id, title, company, contact_name, source, stage, value, currency, url, notes, next_step_at, updated_at",
+          )
+          .order("updated_at", { ascending: false })
+          .limit(num(a.limit, 100, 300))
+        const stage = oneOf(a.stage, DEAL_STAGES, "stage")
+        if (stage) q = q.eq("stage", stage)
+        return rows(q)
+      },
+    },
+    {
+      name: "sales_save_deal",
+      description:
+        "Add a deal to the pipeline, or change one (pass id): move its stage, set the value, notes or next follow-up date.",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Leave out to add a deal" },
+          title: { type: "string" },
+          company: { type: "string" },
+          contact_name: { type: "string" },
+          source: { type: "string", enum: DEAL_SOURCES },
+          stage: { type: "string", enum: DEAL_STAGES },
+          value: { type: "number" },
+          currency: { type: "string", description: "e.g. USD, IDR" },
+          url: { type: "string" },
+          notes: { type: "string" },
+          next_step_at: { type: "string", description: "YYYY-MM-DD" },
+        },
+      },
+      run: async (a, { db }) => {
+        const patch: Record<string, unknown> = {}
+        if (a.title !== undefined)
+          patch.title = need(str(a.title), "title").slice(0, 160)
+        for (const [key, max] of [
+          ["company", 120],
+          ["contact_name", 120],
+          ["url", 500],
+          ["notes", 4000],
+        ] as const)
+          if (a[key] !== undefined) patch[key] = clip(a[key], max) ?? null
+        const source = oneOf(a.source, DEAL_SOURCES, "source")
+        if (source) patch.source = source
+        const stage = oneOf(a.stage, DEAL_STAGES, "stage")
+        if (stage) patch.stage = stage
+        if (a.value !== undefined) {
+          const value = Number(a.value)
+          if (!Number.isFinite(value) || value < 0)
+            throw new ToolError('"value" is not an amount')
+          patch.value = value
+        }
+        if (str(a.currency)) {
+          const currency = str(a.currency).toUpperCase()
+          if (!/^[A-Z]{3}$/.test(currency))
+            throw new ToolError('"currency" is not a currency code')
+          patch.currency = currency
+        }
+        if (a.next_step_at !== undefined)
+          patch.next_step_at =
+            isoDate(str(a.next_step_at), "next_step_at")
+              ?.toISOString()
+              .slice(0, 10) ?? null
+        const id = opt(a.id)
+        if (id) {
+          const deal = await rows(
+            db
+              .from("sales_deals")
+              .update(patch)
+              .eq("id", id)
+              .select("id, title, stage")
+              .maybeSingle(),
+          )
+          if (!deal) throw new ToolError("Deal not found")
+          return deal
+        }
+        if (!patch.title) throw new ToolError('"title" is required')
+        return rows(
+          db
+            .from("sales_deals")
+            .insert(patch)
+            .select("id, title, stage")
+            .single(),
+        )
+      },
+    },
+    {
+      name: "sales_list_pitches",
+      description:
+        "Sales → Outreach: redesign pitches (a site we redesigned for a prospect). Each has the company, their current website, the GitHub repo, where the redesign is hosted (preview_url), the public link (https://client.kretyastudio.com/<slug>), stage (found, redesign, live, sent, replied, closed) and how often the link was opened. Filter by stage or slug.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          stage: { type: "string", enum: PITCH_STAGES },
+          slug: { type: "string" },
+        },
+      },
+      run: async (a, { db }) => {
+        let q = db
+          .from("sales_pitches")
+          .select(
+            "id, company, website_url, slug, repo_url, preview_url, stage, views, last_viewed_at, sent_at, updated_at",
+          )
+          .order("updated_at", { ascending: false })
+          .limit(100)
+        const stage = oneOf(a.stage, PITCH_STAGES, "stage")
+        if (stage) q = q.eq("stage", stage)
+        if (str(a.slug)) q = q.eq("slug", str(a.slug).toLowerCase())
+        const list = await rows<Record<string, unknown>[] | null>(q)
+        return (list ?? []).map((p) => ({
+          ...p,
+          link: `https://client.kretyastudio.com/${p.slug}`,
+        }))
+      },
+    },
+    {
+      name: "sales_update_pitch",
+      description:
+        "Update a redesign pitch (by id or slug): after pushing the redesign to the hosting, set preview_url (https, where it runs; the pitch then goes live and its public link shows it) and repo_url. Can also set stage or notes. Never emails the prospect: a person sends the email from the app.",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          slug: { type: "string" },
+          repo_url: { type: "string" },
+          preview_url: { type: "string", description: "https://…" },
+          stage: { type: "string", enum: PITCH_STAGES },
+          notes: { type: "string" },
+        },
+      },
+      run: async (a, { db }) => {
+        const patch: Record<string, unknown> = {}
+        if (a.repo_url !== undefined)
+          patch.repo_url = clip(a.repo_url, 500) ?? null
+        if (a.preview_url !== undefined) {
+          const url = clip(a.preview_url, 500) ?? null
+          if (url && !/^https:\/\//i.test(url))
+            throw new ToolError('"preview_url" must start with https://')
+          patch.preview_url = url
+        }
+        const stage = oneOf(a.stage, PITCH_STAGES, "stage")
+        if (stage) patch.stage = stage
+        if (a.notes !== undefined) patch.notes = clip(a.notes, 4000) ?? null
+        if (!Object.keys(patch).length) throw new ToolError("Nothing to change")
+        const id = opt(a.id)
+        const slug = opt(a.slug)?.toLowerCase()
+        if (!id && !slug) throw new ToolError('"id" or "slug" is required')
+        let q = db.from("sales_pitches").update(patch)
+        q = id ? q.eq("id", id) : q.eq("slug", slug!)
+        const pitch = await rows<Record<string, unknown> | null>(
+          q.select("id, company, slug, preview_url, stage").maybeSingle(),
+        )
+        if (!pitch) throw new ToolError("Pitch not found")
+        return {
+          ...pitch,
+          link: `https://client.kretyastudio.com/${pitch.slug}`,
+        }
+      },
+    },
+  ]
+}
+
+// After the constants above (they'd be in their temporal dead zone inside
+// TOOLS' initializer).
+TOOLS.push(...SALES_TOOLS())

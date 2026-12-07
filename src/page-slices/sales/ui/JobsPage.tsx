@@ -1,0 +1,466 @@
+"use client"
+
+import { EmptyState } from "@/components/empty-state"
+import { Markdown } from "@/components/markdown"
+import { SegmentedControl } from "@/components/segmented-control"
+import {
+  SplitPane,
+  SplitPaneDetail,
+  SplitPaneHead,
+  SplitPaneList,
+  SplitPaneScroll,
+  SplitPaneTitle,
+  splitPaneItemClassName,
+  splitPaneSearchClassName,
+} from "@/components/split-pane"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
+import { siteConfig } from "@/app/siteConfig"
+import { useDateLocale, useT } from "@/shared/i18n/client"
+import { RiSearchLine } from "@/shared/ui/lucide-icons"
+import {
+  ArrowUpRight,
+  Check,
+  Clock,
+  Sparkles,
+  TriangleAlert,
+} from "@/components/icons"
+import { format, formatDistanceToNowStrict } from "date-fns"
+import Link from "next/link"
+import { useEffect, useMemo, useState } from "react"
+import { toast } from "sonner"
+import {
+  FIT_LABEL,
+  KIND_LABEL,
+  useJobWriter,
+  useJobs,
+  type Job,
+  type JobFit,
+  type JobStatus,
+} from "../model/data"
+
+type Tab = "new" | "approved" | "sent" | "skipped"
+
+/** Which tab a job sits in: a failed send comes back to Baru. */
+const tabOf = (status: JobStatus): Tab => (status === "failed" ? "new" : status)
+
+const SITE: Record<Job["source"], string> = {
+  dribbble: "Dribbble",
+  behance: "Behance",
+  other: "Web",
+}
+
+const FIT_BADGE: Record<JobFit, "success" | "warning" | "secondary"> = {
+  high: "success",
+  medium: "warning",
+  low: "secondary",
+}
+
+/**
+ * Sales → Jobs: what Mikel (Hermes) found on Dribbble and Behance, each
+ * with his summary and a draft reply. Read, edit the draft, then approve:
+ * Mikel sends approved drafts as written and marks them sent (they then
+ * show in the pipeline under Dihubungi). Nothing is sent without approval.
+ */
+export function JobsPage() {
+  const t = useT("sales")
+  const { data: jobs = [], isLoading } = useJobs()
+  const writer = useJobWriter(() => toast.error(t("errSave")))
+  const [tab, setTab] = useState<Tab>("new")
+  const [query, setQuery] = useState("")
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const needle = query.trim().toLowerCase()
+
+  const counts = useMemo(() => {
+    const c: Record<Tab, number> = { new: 0, approved: 0, sent: 0, skipped: 0 }
+    for (const job of jobs) c[tabOf(job.status)]++
+    return c
+  }, [jobs])
+  const shown = useMemo(
+    () =>
+      jobs.filter(
+        (j) =>
+          tabOf(j.status) === tab &&
+          (!needle ||
+            [j.title, j.client_name, j.summary, SITE[j.source]]
+              .filter(Boolean)
+              .join(" ")
+              .toLowerCase()
+              .includes(needle)),
+      ),
+    [jobs, tab, needle],
+  )
+  // The open job: the one picked while it's in this tab, else the first.
+  const selected = shown.find((j) => j.id === selectedId) ?? shown[0] ?? null
+
+  const tabLabel = (key: Tab, label: string) => (
+    <span className="flex items-center gap-1.5">
+      {label}
+      {counts[key] > 0 && (
+        <span className="text-muted-foreground tabular-nums">
+          {counts[key]}
+        </span>
+      )}
+    </span>
+  )
+
+  return (
+    <SplitPane>
+      <SplitPaneList className="lg:w-96">
+        <SplitPaneHead>
+          <SplitPaneTitle title={t("jobsTitle")} count={jobs.length} />
+          <SegmentedControl<Tab>
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: "new", label: tabLabel("new", t("tabNew")) },
+              {
+                value: "approved",
+                label: tabLabel("approved", t("tabApproved")),
+              },
+              { value: "sent", label: t("tabSent") },
+              { value: "skipped", label: t("tabSkipped") },
+            ]}
+          />
+          <InputGroup className={splitPaneSearchClassName}>
+            <InputGroupAddon>
+              <RiSearchLine />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              placeholder={t("jobsSearch")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </InputGroup>
+        </SplitPaneHead>
+
+        <SplitPaneScroll>
+          {isLoading ? (
+            <div className="flex justify-center py-16">
+              <Spinner className="size-6" />
+            </div>
+          ) : jobs.length === 0 ? (
+            <EmptyState
+              placement="inner"
+              title={t("jobsEmptyTitle")}
+              description={t("jobsEmptyDesc")}
+              icon={<Sparkles className="size-5" />}
+            />
+          ) : shown.length === 0 ? (
+            <EmptyState
+              placement="inner"
+              title={needle ? t("jobsNoMatch") : t("jobsEmptyTab")}
+              icon={
+                needle ? (
+                  <RiSearchLine className="size-5" />
+                ) : (
+                  <Sparkles className="size-5" />
+                )
+              }
+            />
+          ) : (
+            shown.map((job) => (
+              <JobRow
+                key={job.id}
+                job={job}
+                active={job.id === selected?.id}
+                onSelect={() => setSelectedId(job.id)}
+              />
+            ))
+          )}
+        </SplitPaneScroll>
+      </SplitPaneList>
+
+      <SplitPaneDetail aria-label={t("jobsTitle")}>
+        {selected ? (
+          <JobDetail
+            key={selected.id}
+            job={selected}
+            onPatch={(patch, done) =>
+              writer.mutate(
+                { id: selected.id, patch },
+                { onSuccess: () => done && toast.success(done) },
+              )
+            }
+          />
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-4">
+            <EmptyState
+              placement="inner"
+              title={isLoading ? "" : t("jobsPick")}
+              icon={<Sparkles className="size-5" />}
+            />
+          </div>
+        )}
+      </SplitPaneDetail>
+    </SplitPane>
+  )
+}
+
+function JobRow({
+  job,
+  active,
+  onSelect,
+}: {
+  job: Job
+  active: boolean
+  onSelect: () => void
+}) {
+  const t = useT("sales")
+  const dateLocale = useDateLocale()
+  const meta = [job.client_name, job.budget].filter(Boolean).join(" · ")
+  return (
+    <button
+      type="button"
+      aria-current={active || undefined}
+      onClick={onSelect}
+      className={cn(splitPaneItemClassName(active), "flex-col gap-1 px-3 py-3")}
+    >
+      <span className="text-tertiary-foreground text-meta flex items-center gap-1.5 tabular-nums">
+        {job.status === "failed" && (
+          <TriangleAlert
+            aria-label={t("failedNote")}
+            className="text-warning size-3.5 shrink-0"
+          />
+        )}
+        <span className="truncate">
+          {SITE[job.source]} · {t(KIND_LABEL[job.kind])} ·{" "}
+          {formatDistanceToNowStrict(new Date(job.created_at), {
+            addSuffix: true,
+            locale: dateLocale,
+          })}
+        </span>
+      </span>
+      <span className="text-foreground line-clamp-2 text-sm">{job.title}</span>
+      {(meta || job.fit) && (
+        <span className="text-muted-foreground text-meta flex min-w-0 items-center gap-2">
+          <span className="truncate">{meta}</span>
+          {job.fit && (
+            <Badge variant={FIT_BADGE[job.fit]} className="ml-auto shrink-0">
+              {t(FIT_LABEL[job.fit])}
+            </Badge>
+          )}
+        </span>
+      )}
+    </button>
+  )
+}
+
+function JobDetail({
+  job,
+  onPatch,
+}: {
+  job: Job
+  /** `done`: the toast once it's saved. */
+  onPatch: (
+    patch: { status?: JobStatus; draft?: string },
+    done?: string,
+  ) => void
+}) {
+  const t = useT("sales")
+  const dateLocale = useDateLocale()
+  const editable = job.status === "new" || job.status === "failed"
+  const [draft, setDraft] = useState(job.draft ?? "")
+  // Mikel may revise the draft while it's open: take his while untouched.
+  useEffect(() => setDraft(job.draft ?? ""), [job.draft])
+  const dirty = draft !== (job.draft ?? "")
+  const when = (iso: string | null) =>
+    iso
+      ? format(new Date(iso), "d MMM yyyy, HH:mm", { locale: dateLocale })
+      : ""
+
+  const saveDraft = () => dirty && onPatch({ draft })
+  const approve = () => {
+    if (!draft.trim()) return void toast.error(t("emptyDraft"))
+    onPatch({ draft, status: "approved" }, t("approved"))
+  }
+
+  const facts = [
+    job.client_name && [t("client"), job.client_name],
+    job.budget && [t("budget"), job.budget],
+    job.posted_at && [
+      t("posted"),
+      format(new Date(job.posted_at), "d MMM yyyy", { locale: dateLocale }),
+    ],
+  ].filter(Boolean) as [string, string][]
+
+  return (
+    <>
+      {/* The bar, level with the list's title row: where it's from, and
+          a way to open it on the site. */}
+      <div className="border-border flex shrink-0 items-center gap-3 border-b px-6 pt-3 pb-3 lg:pt-5">
+        <div className="text-muted-foreground text-meta flex h-9 min-w-0 flex-1 items-center gap-1.5">
+          <span className="truncate">
+            {SITE[job.source]} · {t(KIND_LABEL[job.kind])} ·{" "}
+            {t("foundBy", { name: job.found_by, date: when(job.created_at) })}
+          </span>
+        </div>
+        {job.url && (
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<a href={job.url} target="_blank" rel="noreferrer" />}
+          >
+            {t("openOn", { site: SITE[job.source] })}
+            <ArrowUpRight data-icon="inline-end" />
+          </Button>
+        )}
+      </div>
+
+      {/* Block scroller (scroll-pane), so both sides keep the same room. */}
+      <div className="scroll-pane scroll-fade pane-px-6 lg:pane-px-12 min-h-0 flex-1 pt-8 pb-12">
+        <div className="flex flex-col gap-8">
+          <div className="flex flex-col gap-3">
+            <div className="flex items-start gap-3">
+              <h2 className="text-heading min-w-0 flex-1 text-lg font-medium">
+                {job.title}
+              </h2>
+              {job.fit && (
+                <Badge variant={FIT_BADGE[job.fit]} className="mt-1 shrink-0">
+                  {t(FIT_LABEL[job.fit])}
+                </Badge>
+              )}
+            </div>
+            {facts.length > 0 && (
+              <dl className="text-meta flex flex-wrap gap-x-6 gap-y-1">
+                {facts.map(([label, value]) => (
+                  <div key={label} className="flex gap-1.5">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="text-foreground tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </div>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-muted-foreground text-meta">{t("summary")}</h3>
+            {job.summary ? (
+              <Markdown className="text-foreground/90 text-sm leading-relaxed">
+                {job.summary}
+              </Markdown>
+            ) : (
+              <p className="text-muted-foreground text-sm">{t("noSummary")}</p>
+            )}
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <h3 className="text-muted-foreground text-meta">{t("draft")}</h3>
+            {editable ? (
+              <>
+                <Textarea
+                  aria-label={t("draft")}
+                  value={draft}
+                  rows={10}
+                  maxLength={8000}
+                  placeholder={t("draftPlaceholder")}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onBlur={saveDraft}
+                  className="min-h-48 leading-relaxed"
+                />
+                <p className="text-tertiary-foreground text-meta">
+                  {t("draftHint")}
+                </p>
+              </>
+            ) : (
+              <p className="text-foreground/90 rounded-card border-border border px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">
+                {job.draft || t("noSummary")}
+              </p>
+            )}
+          </section>
+        </div>
+      </div>
+
+      {/* What can happen next, by status. */}
+      <div className="border-border flex shrink-0 flex-wrap items-center gap-2 border-t px-6 py-3">
+        <StatusNote job={job} when={when} />
+        <div className="ml-auto flex items-center gap-2">
+          {editable && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => onPatch({ status: "skipped" }, t("skipped"))}
+              >
+                {t("skip")}
+              </Button>
+              <Button onClick={approve}>
+                <Check data-icon="inline-start" />
+                {job.status === "failed" ? t("retry") : t("approve")}
+              </Button>
+            </>
+          )}
+          {job.status === "approved" && (
+            <Button
+              variant="outline"
+              onClick={() => onPatch({ status: "new" }, t("cancelled"))}
+            >
+              {t("cancelApproval")}
+            </Button>
+          )}
+          {job.status === "skipped" && (
+            <Button
+              variant="outline"
+              onClick={() => onPatch({ status: "new" }, t("restored"))}
+            >
+              {t("unskip")}
+            </Button>
+          )}
+          {job.status === "sent" && job.deal_id && (
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href={siteConfig.baseLinks.sales} />}
+            >
+              {t("viewDeal")}
+            </Button>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
+
+function StatusNote({
+  job,
+  when,
+}: {
+  job: Job
+  when: (iso: string | null) => string
+}) {
+  const t = useT("sales")
+  if (job.status === "approved")
+    return (
+      <span className="text-muted-foreground text-meta flex items-center gap-1.5">
+        <Clock className="size-3.5 shrink-0" />
+        {t("queuedNote", { date: when(job.approved_at) })}
+      </span>
+    )
+  if (job.status === "sent")
+    return (
+      <span className="text-success-ink text-meta flex items-center gap-1.5">
+        <Check className="size-3.5 shrink-0" />
+        {t("sentNote", { date: when(job.sent_at) })}
+      </span>
+    )
+  if (job.status === "failed")
+    return (
+      <span className="text-warning-ink text-meta flex min-w-0 items-center gap-1.5">
+        <TriangleAlert className="size-3.5 shrink-0" />
+        <span className="truncate">
+          {t("failedNote")}
+          {job.status_note ? `: ${job.status_note}` : ""}
+        </span>
+      </span>
+    )
+  return null
+}

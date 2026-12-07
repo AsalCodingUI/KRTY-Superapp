@@ -11,6 +11,8 @@ export function isClientPath(pathname: string) {
     pathname.startsWith("/p/") ||
     pathname.startsWith("/r/") ||
     pathname.startsWith("/b/") ||
+    // A redesign pitch (Sales → Outreach): /<slug>, served from /o/<slug>.
+    pathname.startsWith("/o/") ||
     // "Translate" on those pages.
     pathname === "/api/translate" ||
     pathname.startsWith("/_next/") ||
@@ -67,4 +69,23 @@ export function clientUrl(path: string) {
   // app.example.com / staging.example.com → client.example.com
   const domain = hostname.split(".").slice(-2).join(".")
   return `${protocol}//${CLIENT_HOST_PREFIX}${domain}${port ? `:${port}` : ""}${path}`
+}
+
+/**
+ * A pitch's short public path (client host only): one lowercase segment,
+ * e.g. /aracor. Middleware serves it from /o/<slug>; real routes have no
+ * page on the client host, so nothing here is shadowed.
+ */
+export function pitchSlugOf(pathname: string) {
+  const match = /^\/([a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?)\/?$/.exec(pathname)
+  return match && match[1].length >= 2 ? match[1] : null
+}
+
+/** A pitch's link for the prospect: client.<domain>/<slug> (/o/<slug>
+ *  when running locally, where there's no client host to rewrite it). */
+export function pitchUrl(slug: string) {
+  const { hostname, origin } = window.location
+  if (hostname === "localhost" || /^[\d.]+$/.test(hostname))
+    return `${origin}/o/${slug}`
+  return clientUrl(`/${slug}`)
 }

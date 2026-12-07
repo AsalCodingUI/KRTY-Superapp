@@ -120,7 +120,10 @@ export function UndoShortcuts() {
       if (e.defaultPrevented) return
       const dir = undoKey(e)
       if (!dir) return
-      if (isEditableTarget(e.target) || isEditableTarget(document.activeElement))
+      if (
+        isEditableTarget(e.target) ||
+        isEditableTarget(document.activeElement)
+      )
         return
       e.preventDefault()
       handledAt = Date.now()

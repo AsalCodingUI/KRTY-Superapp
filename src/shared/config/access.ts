@@ -54,6 +54,9 @@ export const PAGE_ACCESS: Record<string, AccessLevel[]> = {
   // Leads: the sites PMs and stakeholders find clients on (Kretya Flow
   // shows them in the app).
   "/leads": PM_UP,
+  // Sales: the pipeline and the jobs Mikel (Hermes) finds, with drafts to
+  // approve; PMs and stakeholders (sales.sql).
+  "/sales": PM_UP,
   // Kretya Wiki: the studio's shared pages; everyone reads and writes.
   "/wiki": EVERYONE,
   // Password: the studio's Vaultwarden (vault.kretyastudio.com) in the app,

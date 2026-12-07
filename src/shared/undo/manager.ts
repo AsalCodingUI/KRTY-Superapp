@@ -81,7 +81,8 @@ export function createUndoManager({ limit = 50 }: { limit?: number } = {}) {
   ): Promise<UndoOutcome> {
     if (busy) return { status: "busy" }
     const stack = from()
-    const index = id === undefined ? stack.length - 1 : stack.findIndex((e) => e.id === id)
+    const index =
+      id === undefined ? stack.length - 1 : stack.findIndex((e) => e.id === id)
     const entry = stack[index]
     if (!entry) return { status: "empty" }
     busy = true
