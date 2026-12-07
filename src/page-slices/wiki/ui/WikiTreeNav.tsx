@@ -138,7 +138,7 @@ export function WikiTreeNav() {
     const kids = childrenOf(pages, parent.id)
     if (!kids.length) return null
     return (
-      <Collapse open={open.includes(parent.id)}>
+      <Collapse open={open.includes(parent.id)} lazy>
         <SidebarMenuSub>
           {kids.map((page) => {
             const hasKids = childrenOf(pages, page.id).length > 0

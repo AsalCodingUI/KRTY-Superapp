@@ -18,6 +18,7 @@ import { format, isBefore, parseISO, startOfDay } from "date-fns"
 import { BoardCard } from "@/components/board-card"
 import { TriangleAlert } from "@/components/icons"
 import Link from "next/link"
+import { useRevealCount } from "@/shared/hooks"
 import { memo, useEffect, useMemo, useRef, useState } from "react"
 import {
   asStage,
@@ -179,6 +180,8 @@ const Column = memo(function Column({
 }) {
   const t = useT("projects")
   const { setNodeRef, isOver } = useDroppable({ id: status })
+  // A long column (Selesai) draws its cards as they're scrolled to.
+  const shown = useRevealCount(projects.length)
   return (
     <section
       ref={setNodeRef}
@@ -198,7 +201,7 @@ const Column = memo(function Column({
         </span>
       </header>
       <div className="flex flex-col gap-2">
-        {projects.map((p) => (
+        {projects.slice(0, shown.count).map((p) => (
           <DraggableCard
             key={p.id}
             project={p}
@@ -207,6 +210,7 @@ const Column = memo(function Column({
             actions={actions}
           />
         ))}
+        {shown.more && <div ref={shown.ref} aria-hidden className="h-px" />}
         {projects.length === 0 && (
           <p className="text-muted-foreground px-1.5 py-4 text-center text-sm">
             {canDrag ? t("kanbanDropHere") : t("kanbanEmpty")}

@@ -163,7 +163,8 @@ export function ListGroup({
         </button>
         {action}
       </div>
-      <Collapse open={open} className="flex flex-col">
+      {/* A group closed from the start draws its rows once opened. */}
+      <Collapse open={open} lazy className="flex flex-col">
         {children}
       </Collapse>
     </section>
