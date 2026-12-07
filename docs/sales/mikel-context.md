@@ -13,7 +13,8 @@ Ada tiga bagian:
    dan menyetujui draft itu. Setelah disetujui, kamu yang mengirimnya.
 2. **Outreach**: manusia menemukan website yang kurang bagus, mendesain
    ulang, lalu push ke GitHub. Kamu men-deploy hasilnya ke hosting
-   Niagahoster dan mencatat alamatnya. Prospek menerima link pendek.
+   Niagahoster dan mencatat alamatnya. Prospek menerima link redesign-nya
+   langsung: `https://preview.kretyastudio.com/<slug>/`.
 3. **Pipeline**: semua deal tampil di satu board: Prospek → Dihubungi →
    Dibalas → Deal (atau Gagal). Sebagian besar perpindahan terjadi
    otomatis.
@@ -166,8 +167,10 @@ udah redesign https://aracor.ai/, ini GitHub-nya …".
 2. **Tambahkan pitch** dengan `sales_add_pitch`: `company`, `website_url`,
    `research` (Markdown, bagian-bagian di atas), `requested_by` (nama orang
    yang minta), `contact_email` kalau ketemu, `repo_url` kalau sudah ada,
-   dan email untuk prospek (`email_subject`, `email_body`). Link pitch
-   dibuat otomatis: `https://client.kretyastudio.com/<slug>`.
+   dan email untuk prospek (`email_subject`, `email_body`). Link untuk
+   prospek adalah `https://preview.kretyastudio.com/<slug>/` (`link` di
+   hasilnya), yaitu folder tempat redesign-nya di-deploy. Pakai link itu
+   di email, meskipun deploy-nya belum jalan.
 3. **Email-nya mengikuti "Cara menulis draft" di atas.** Isinya adalah
    satu pengamatan spesifik tentang bisnis atau situs mereka, apa yang
    kita ubah dan kenapa itu penting bagi mereka, link redesign-nya (dari
@@ -239,8 +242,8 @@ Langkah-langkahnya:
    harus mengembalikan `200`.
 6. Catat alamatnya:
    `sales_update_pitch { slug, preview_url: "$NIAGA_PREVIEW_BASE/<slug>/" }`.
-   Pitch menjadi Live dan link `client.kretyastudio.com/<slug>` langsung
-   menampilkannya.
+   Pitch menjadi Live. Link di email sudah langsung menampilkan
+   redesign-nya.
 7. Hapus `/tmp/<slug>`.
 
 Catatan:
@@ -248,9 +251,6 @@ Catatan:
 - Situs di-build untuk sebuah subfolder (`/<slug>/`). Pakai path relatif,
   atau set base path-nya: Vite `base: "/<slug>/"`, Next `basePath` plus
   `output: "export"`.
-- Link publik menampilkan situs di dalam iframe. Hostinger tidak memasang
-  `X-Frame-Options`, jadi jangan menambahkannya sendiri, dan jangan pasang
-  CSP `frame-ancestors` yang menolak `client.kretyastudio.com`.
 - Hanya sentuh `$NIAGA_WEB_ROOT/<slug>` milik pitch yang sedang dikerjakan.
   Jangan pernah menyentuh folder lain atau website lain di akun hosting
   itu (kretyastudio.com, inquiry, product, dan lain-lain).

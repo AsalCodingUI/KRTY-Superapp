@@ -96,7 +96,7 @@ const bare = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "")
  * Sales → Outreach, the manual pitch, laid out as Jobs: find a website that
  * could be better, redesign it on GitHub; the AI deploys it to Niagahoster
  * and fills the hosting (sales_update_pitch); the prospect gets a short
- * link (client.kretyastudio.com/<slug>) in an email from the base template.
+ * link (preview.kretyastudio.com/<slug>/) in an email from the base template.
  * Every pitch is a deal in the pipeline (badge Outreach): sent moves it to
  * Dihubungi, replied to Proposal.
  */
@@ -386,18 +386,6 @@ function PitchDetail({
       ) : (
         <span className="text-muted-foreground">{t("hostingWaiting")}</span>
       ),
-    ],
-    [
-      t("viewsLabel"),
-      pitch.views > 0 && pitch.last_viewed_at
-        ? t("views", {
-            n: pitch.views,
-            date: formatDistanceToNowStrict(new Date(pitch.last_viewed_at), {
-              addSuffix: true,
-              locale: dateLocale,
-            }),
-          })
-        : t("noViews"),
     ],
   ]
 

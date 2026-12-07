@@ -81,11 +81,13 @@ export function pitchSlugOf(pathname: string) {
   return match && match[1].length >= 2 ? match[1] : null
 }
 
-/** A pitch's link for the prospect: client.<domain>/<slug> (/o/<slug>
- *  when running locally, where there's no client host to rewrite it). */
+/** The hosting the redesigns are deployed to (Niagahoster), one folder per
+ *  pitch. */
+export const PREVIEW_ORIGIN = "https://preview.kretyastudio.com"
+
+/** A pitch's link for the prospect: the redesign itself on the hosting,
+ *  preview.kretyastudio.com/<slug>/. (The older client.<domain>/<slug>
+ *  wrapper still answers for links already sent.) */
 export function pitchUrl(slug: string) {
-  const { hostname, origin } = window.location
-  if (hostname === "localhost" || /^[\d.]+$/.test(hostname))
-    return `${origin}/o/${slug}`
-  return clientUrl(`/${slug}`)
+  return `${PREVIEW_ORIGIN}/${slug}/`
 }

@@ -855,7 +855,7 @@ function SALES_TOOLS(): Tool[] {
     {
       name: "sales_list_pitches",
       description:
-        "Sales → Outreach: redesign pitches (a site we redesign for a prospect). Each has the company, their current website and contact email, who asked for it, your research, the email draft, the GitHub repo, where the redesign is hosted (preview_url), the public link (https://client.kretyastudio.com/<slug>), stage (found, redesign, live, sent, replied, closed) and how often the link was opened. Filter by stage or slug.",
+        "Sales → Outreach: redesign pitches (a site we redesign for a prospect). Each has the company, their current website and contact email, who asked for it, your research, the email draft, the GitHub repo, where the redesign is hosted (preview_url), the link for the prospect (https://preview.kretyastudio.com/<slug>/, the same as preview_url once deployed) and stage (found, redesign, live, sent, replied, closed). Filter by stage or slug.",
       inputSchema: {
         type: "object",
         properties: {
@@ -877,14 +877,14 @@ function SALES_TOOLS(): Tool[] {
         const list = await rows<Record<string, unknown>[] | null>(q)
         return (list ?? []).map((p) => ({
           ...p,
-          link: `https://client.kretyastudio.com/${p.slug}`,
+          link: `https://preview.kretyastudio.com/${p.slug}/`,
         }))
       },
     },
     {
       name: "sales_add_pitch",
       description:
-        "Start a redesign pitch when a teammate says they want to redesign (or have redesigned) a site. Research the company first, then pass: company, website_url, research (Markdown: what they do, who they serve, what the current site gets wrong and what the redesign fixes), an email written for them (email_subject, email_body; put the public link https://client.kretyastudio.com/<slug> in the body), requested_by (the teammate's name) and repo_url if the redesign is already on GitHub. The slug is made from the company unless given. Returns the pitch and its link. A pitch for a website that already has one is refused: update that one instead.",
+        "Start a redesign pitch when a teammate says they want to redesign (or have redesigned) a site. Research the company first, then pass: company, website_url, research (Markdown: what they do, who they serve, what the current site gets wrong and what the redesign fixes), an email written for them (email_subject, email_body; put the link https://preview.kretyastudio.com/<slug>/ in the body; deploy the redesign to that folder), requested_by (the teammate's name) and repo_url if the redesign is already on GitHub. The slug is made from the company unless given. Returns the pitch and its link. A pitch for a website that already has one is refused: update that one instead.",
       write: true,
       inputSchema: {
         type: "object",
@@ -962,14 +962,14 @@ function SALES_TOOLS(): Tool[] {
         if (!pitch) throw new ToolError("Couldn't add the pitch")
         return {
           ...pitch,
-          link: `https://client.kretyastudio.com/${pitch.slug}`,
+          link: `https://preview.kretyastudio.com/${pitch.slug}/`,
         }
       },
     },
     {
       name: "sales_update_pitch",
       description:
-        "Update a redesign pitch (by id or slug): set repo_url when a teammate sends the GitHub link (a found pitch moves to redesign); after pushing the redesign to the hosting, set preview_url (https, where it runs; the pitch then goes live and its public link shows it). Can also revise the research, the email (email_subject, email_body), contact_email, requested_by, stage or notes. Never emails the prospect: a person sends the email from the app.",
+        "Update a redesign pitch (by id or slug): set repo_url when a teammate sends the GitHub link (a found pitch moves to redesign); after pushing the redesign to the hosting, set preview_url (https, where it runs: https://preview.kretyastudio.com/<slug>/; the pitch then goes live). Can also revise the research, the email (email_subject, email_body), contact_email, requested_by, stage or notes. Never emails the prospect: a person sends the email from the app.",
       write: true,
       inputSchema: {
         type: "object",
@@ -1029,7 +1029,7 @@ function SALES_TOOLS(): Tool[] {
         if (!pitch) throw new ToolError("Pitch not found")
         return {
           ...pitch,
-          link: `https://client.kretyastudio.com/${pitch.slug}`,
+          link: `https://preview.kretyastudio.com/${pitch.slug}/`,
         }
       },
     },
