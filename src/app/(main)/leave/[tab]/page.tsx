@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation"
-import LeavePage from "../page"
+import { LeaveView } from "../leave-view"
 
 /** The leave page's own tabs; anything else is a 404, not the inbox. */
 const TABS = ["approval", "remaining", "attendance"]
@@ -13,5 +13,5 @@ export default async function LeaveTabPage({
 }) {
   const { tab } = await params
   if (!TABS.includes(tab)) notFound()
-  return <LeavePage searchParams={searchParams} />
+  return <LeaveView searchParams={searchParams} tab={tab} />
 }

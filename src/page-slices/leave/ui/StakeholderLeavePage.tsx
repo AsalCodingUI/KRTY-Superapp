@@ -145,16 +145,24 @@ interface StakeholderLeavePageProps {
   role?: string
 }
 
+const NO_LOGS: NonNullable<StakeholderLeavePageProps["attendanceLogs"]> = []
+
 export function StakeholderLeavePage({
   requests,
   profiles,
-  attendanceLogs: logsIn = [],
+  attendanceLogs: logsSent,
   overviewStats,
   page,
   pageSize,
   totalCount,
   role,
 }: StakeholderLeavePageProps) {
+  // The 90 days of attendance come with the attendance tab only (the page
+  // leaves them out elsewhere, 72 KB): kept here once they've come, and
+  // switching to that tab without them refreshes the page for them.
+  const [logsKept, setLogsKept] = useState(logsSent)
+  if (logsSent && logsSent !== logsKept) setLogsKept(logsSent)
+  const logsIn = logsKept ?? NO_LOGS
   const attendanceLogs = useMemo(() => {
     const byId = new Map(profiles.map((p) => [p.id, p]))
     return logsIn.map((log): AttendanceLogWithProfile => {
@@ -191,6 +199,10 @@ export function StakeholderLeavePage({
     preserveQuery: true,
     mode: "history",
   })
+  const logsMissing = activeTab === "attendance" && !logsKept
+  useEffect(() => {
+    if (logsMissing) router.refresh()
+  }, [logsMissing, router])
   const canManage = canManageByRole(role)
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
@@ -685,6 +697,7 @@ export function StakeholderLeavePage({
         <AttendanceOverviewPanel
           activeTab={activeTab}
           onTabChange={setActiveTab}
+          attendanceLoading={!logsKept}
           attendanceLogs={attendanceLogs}
           leaveRequests={requests}
           approvalContent={approvalContent}
@@ -984,6 +997,7 @@ function AttendanceOverviewPanel({
   activeTab,
   onTabChange,
   attendanceLogs,
+  attendanceLoading,
   leaveRequests,
   approvalContent,
   remainingContent,
@@ -998,6 +1012,8 @@ function AttendanceOverviewPanel({
   activeTab: "approval" | "remaining" | "attendance"
   onTabChange: (tab: "approval" | "remaining" | "attendance") => void
   attendanceLogs: AttendanceLogWithProfile[]
+  /** The attendance hasn't come yet (it comes with its own tab). */
+  attendanceLoading: boolean
   leaveRequests: LeaveRequestWithProfile[]
   approvalContent: React.ReactNode
   remainingContent: React.ReactNode
@@ -1176,12 +1192,18 @@ function AttendanceOverviewPanel({
                 : "hidden"
             }
           >
-            <AdminAttendanceHistoryList
-              logs={attendanceLogs}
-              onApproveDelete={onApproveAttendanceDelete}
-              onCloseSession={onCloseAttendanceSession}
-              onEditSession={onEditAttendanceSession}
-            />
+            {attendanceLoading ? (
+              <div className="flex justify-center py-16">
+                <Spinner className="size-6" />
+              </div>
+            ) : (
+              <AdminAttendanceHistoryList
+                logs={attendanceLogs}
+                onApproveDelete={onApproveAttendanceDelete}
+                onCloseSession={onCloseAttendanceSession}
+                onEditSession={onEditAttendanceSession}
+              />
+            )}
           </div>
         )}
       </div>

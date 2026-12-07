@@ -55,7 +55,7 @@ export function LeavePage({
   requests,
   statsRequests = [],
   profiles = [],
-  attendanceLogs = [],
+  attendanceLogs,
   overviewStats,
   page,
   pageSize,
@@ -66,7 +66,9 @@ export function LeavePage({
       <StakeholderLeavePage
         requests={requests as LeaveRequestWithProfile[]}
         profiles={profiles}
-        attendanceLogs={attendanceLogs as AttendanceLogWithProfile[]}
+        attendanceLogs={
+          attendanceLogs as AttendanceLogWithProfile[] | undefined
+        }
         overviewStats={overviewStats}
         page={page}
         pageSize={pageSize}
@@ -81,7 +83,7 @@ export function LeavePage({
       profile={profile}
       requests={requests as LeaveRequest[]}
       statsRequests={statsRequests}
-      attendanceLogs={attendanceLogs as AttendanceLog[]}
+      attendanceLogs={(attendanceLogs ?? []) as AttendanceLog[]}
     />
   )
 }
