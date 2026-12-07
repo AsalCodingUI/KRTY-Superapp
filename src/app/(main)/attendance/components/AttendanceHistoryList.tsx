@@ -216,7 +216,9 @@ function AttendanceDay({
           {hydrated ? formatWorked(totalMs, t("hourShort")) : ""}
         </span>
       </button>
-      <Collapse open={open}>{children}</Collapse>
+      <Collapse open={open} lazy>
+        {children}
+      </Collapse>
     </section>
   )
 }
