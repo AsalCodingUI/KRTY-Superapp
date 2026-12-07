@@ -78,9 +78,19 @@ function open(key: string, table: string, filter?: string): Entry {
       },
     )
   }
-  channel.subscribe()
   const entry: Entry = { channel, listeners }
   entries.set(key, entry)
+  // Join as the signed-in user. On a fresh page load the session is still
+  // loading from cookies, and a channel joining then subscribes as anon:
+  // RLS hides every change from it and the server never upgrades it.
+  void supabase.auth.getSession().then(
+    async ({ data }: { data: { session: { access_token: string } | null } }) => {
+      if (entries.get(key) !== entry) return // closed meanwhile
+      const token = data.session?.access_token
+      if (token) await supabase.realtime.setAuth(token)
+      channel.subscribe()
+    },
+  )
   return entry
 }
 

@@ -1,6 +1,7 @@
 "use client"
 
 import { createClient } from "@/shared/api/supabase/client"
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh"
 import type { MessageKey } from "@/shared/i18n/messages"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
@@ -99,6 +100,9 @@ function useSupabase() {
 
 export function usePitches() {
   const supabase = useSupabase()
+  useRealtimeRefresh("sales-pitches", [
+    { table: "sales_pitches", keys: () => [pitchKeys.list] },
+  ])
   return useQuery({
     queryKey: pitchKeys.list,
     refetchOnMount: "always",

@@ -1,6 +1,7 @@
 "use client"
 
 import { createClient } from "@/shared/api/supabase/client"
+import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh"
 import type { MessageKey } from "@/shared/i18n/messages"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useMemo } from "react"
@@ -127,6 +128,10 @@ function useSupabase() {
 
 export function useDeals() {
   const supabase = useSupabase()
+  // Mikel and teammates change deals from elsewhere: refresh when they do.
+  useRealtimeRefresh("sales-deals", [
+    { table: "sales_deals", keys: () => [salesKeys.deals] },
+  ])
   return useQuery({
     queryKey: salesKeys.deals,
     // The cache (kept between visits) shows at once; Mikel changes deals
@@ -204,6 +209,9 @@ export function useDealWriter(onError: () => void) {
 
 export function useJobs() {
   const supabase = useSupabase()
+  useRealtimeRefresh("sales-jobs", [
+    { table: "sales_jobs", keys: () => [salesKeys.jobs] },
+  ])
   return useQuery({
     queryKey: salesKeys.jobs,
     // Mikel adds jobs while the page is open, and between visits.
