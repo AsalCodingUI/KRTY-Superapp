@@ -2,6 +2,7 @@
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
+import { Markdown } from "@/components/markdown"
 import { SegmentedControl } from "@/components/segmented-control"
 import {
   SplitPane,
@@ -376,6 +377,7 @@ function PitchDetail({
       pitch.website_url ? <Ext href={pitch.website_url} /> : null,
     ],
     [t("pitchEmail"), pitch.contact_email],
+    [t("pitchRequestedBy"), pitch.requested_by],
     ["GitHub", pitch.repo_url ? <Ext href={pitch.repo_url} /> : null],
     [
       t("stepHosting"),
@@ -507,6 +509,17 @@ function PitchDetail({
               ))}
             </dl>
           </div>
+
+          {pitch.research && (
+            <section className="flex flex-col gap-2">
+              <h3 className="text-muted-foreground text-meta">
+                {t("pitchResearch")}
+              </h3>
+              <Markdown className="text-foreground/90 text-sm leading-relaxed">
+                {pitch.research}
+              </Markdown>
+            </section>
+          )}
 
           {pitch.notes && (
             <section className="flex flex-col gap-2">

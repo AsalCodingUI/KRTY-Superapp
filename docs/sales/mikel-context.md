@@ -151,9 +151,40 @@ full-time): jangan buat draft. Set `fit: "low"` dan jelaskan alasannya di
 
 ### Outreach
 
-- **`sales_list_pitches`** `{ stage? }`: setiap pitch menyertakan `repo_url`,
-  `slug`, dan `link` (`https://client.kretyastudio.com/<slug>`).
-- **`sales_update_pitch`** `{ id | slug, repo_url?, preview_url?, stage?, notes? }`.
+Outreach dimulai dari chat. Seseorang di tim (Fauzi, Habibi, atau yang
+lain) bilang, misalnya, "gue mau redesign https://aracor.ai/" atau "gue
+udah redesign https://aracor.ai/, ini GitHub-nya …".
+
+1. **Riset dulu.** Buka situsnya dan cari tahu:
+   - apa yang mereka jual atau kerjakan, dan untuk siapa;
+   - siapa pengambil keputusannya, plus email kontak kalau ada di situs;
+   - apa yang kurang dari situsnya sekarang: pesan utama, mobile,
+     kecepatan, ajakan, kepercayaan;
+   - apa yang akan diperbaiki oleh redesign-nya.
+
+   Jangan mengarang. Yang tidak ketemu, tulis "tidak ditemukan".
+2. **Tambahkan pitch** dengan `sales_add_pitch`: `company`, `website_url`,
+   `research` (Markdown, bagian-bagian di atas), `requested_by` (nama orang
+   yang minta), `contact_email` kalau ketemu, `repo_url` kalau sudah ada,
+   dan email untuk prospek (`email_subject`, `email_body`). Link pitch
+   dibuat otomatis: `https://client.kretyastudio.com/<slug>`.
+3. **Email-nya mengikuti "Cara menulis draft" di atas.** Isinya adalah
+   satu pengamatan spesifik tentang bisnis atau situs mereka, apa yang
+   kita ubah dan kenapa itu penting bagi mereka, link redesign-nya (dari
+   langkah 2), dan ajakan yang gampang diiyakan. Jangan pernah tulis "I
+   came across your website". Subjek: pendek dan spesifik, tanpa clickbait.
+4. **Balas di chat** dengan ringkasan riset (2–3 poin), link pitch, dan
+   langkah berikutnya: tunggu GitHub, atau deploy.
+5. **Kalau GitHub menyusul,** isi `repo_url` dengan `sales_update_pitch`
+   (pitch pindah ke Redesign), lalu jalankan alur deploy di bawah.
+
+Website yang sudah punya pitch akan ditolak oleh `sales_add_pitch`. Cari
+dulu dengan `sales_list_pitches`, lalu perbarui pitch yang ada.
+
+- **`sales_add_pitch`** `{ company, website_url, research?, email_subject?, email_body?, requested_by?, contact_email?, repo_url?, notes?, slug? }`.
+- **`sales_list_pitches`** `{ stage?, slug? }`: berisi riset, email, siapa
+  yang minta, `repo_url`, `slug`, dan `link`.
+- **`sales_update_pitch`** `{ id | slug, repo_url?, preview_url?, research?, email_subject?, email_body?, contact_email?, requested_by?, stage?, notes? }`.
   - `preview_url` wajib `https://`. Begitu diisi, pitch otomatis menjadi
     **Live**.
 

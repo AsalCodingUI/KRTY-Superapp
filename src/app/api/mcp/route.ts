@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic"
 
 const PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]
 const INSTRUCTIONS =
-  "Kretya Studio's internal app: projects and tasks, the calendar, leave and attendance, Kretya Wiki, notifications, Sales (jobs found on Dribbble / Behance with draft replies people approve before they're sent, redesign pitches to deploy and record, and the deal pipeline). You act as the token's owner, with their access. Dates are Asia/Jakarta (UTC+7) unless a timezone is given. Look ids up first (list_people, list_projects) before creating or changing things."
+  "Kretya Studio's internal app: projects and tasks, the calendar, leave and attendance, Kretya Wiki, notifications, Sales (jobs found on Dribbble / Behance with draft replies people approve before they're sent, redesign pitches to research, write, deploy and record, and the deal pipeline). You act as the token's owner, with their access. Dates are Asia/Jakarta (UTC+7) unless a timezone is given. Look ids up first (list_people, list_projects) before creating or changing things."
 
 /** Requests per token per minute. */
 const LIMIT = 120

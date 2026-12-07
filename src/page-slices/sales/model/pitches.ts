@@ -43,6 +43,10 @@ export type Pitch = {
   email_subject: string | null
   email_body: string | null
   notes: string | null
+  /** Mikel's look at the company (Markdown), from sales_add_pitch. */
+  research: string | null
+  /** Who asked for the redesign: a name, since asks come from Discord too. */
+  requested_by: string | null
   views: number
   last_viewed_at: string | null
   sent_at: string | null
@@ -58,7 +62,7 @@ export type PitchPatch = Partial<
 export type EmailTemplate = { subject: string; body: string }
 
 const COLUMNS =
-  "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, email_subject, email_body, notes, views, last_viewed_at, sent_at, deal_id, created_at, updated_at"
+  "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, email_subject, email_body, notes, research, requested_by, views, last_viewed_at, sent_at, deal_id, created_at, updated_at"
 const PITCHES = "sales_pitches" as never
 const TEMPLATES = "sales_templates" as never
 const TEMPLATE_KEY = "redesign_pitch"

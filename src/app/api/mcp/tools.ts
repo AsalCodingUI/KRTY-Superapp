@@ -548,14 +548,18 @@ const DEAL_SOURCES = [
   "website",
   "other",
 ]
-const DEAL_STAGES = [
-  "prospect",
-  "contacted",
-  "replied",
-  "won",
-  "lost",
-]
+const DEAL_STAGES = ["prospect", "contacted", "replied", "won", "lost"]
 const PITCH_STAGES = ["found", "redesign", "live", "sent", "replied", "closed"]
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])$/
+/** "PT Aracor Indonesia" → "pt-aracor-indonesia" (as the app's slugify). */
+const slugify = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/, "")
 const JOB_COLUMNS =
   "id, source, kind, external_id, url, title, client_name, budget, posted_at, summary, fit, draft, status, status_note, approved_at, sent_at, deal_id, created_at"
 
@@ -851,7 +855,7 @@ function SALES_TOOLS(): Tool[] {
     {
       name: "sales_list_pitches",
       description:
-        "Sales → Outreach: redesign pitches (a site we redesigned for a prospect). Each has the company, their current website, the GitHub repo, where the redesign is hosted (preview_url), the public link (https://client.kretyastudio.com/<slug>), stage (found, redesign, live, sent, replied, closed) and how often the link was opened. Filter by stage or slug.",
+        "Sales → Outreach: redesign pitches (a site we redesign for a prospect). Each has the company, their current website and contact email, who asked for it, your research, the email draft, the GitHub repo, where the redesign is hosted (preview_url), the public link (https://client.kretyastudio.com/<slug>), stage (found, redesign, live, sent, replied, closed) and how often the link was opened. Filter by stage or slug.",
       inputSchema: {
         type: "object",
         properties: {
@@ -863,7 +867,7 @@ function SALES_TOOLS(): Tool[] {
         let q = db
           .from("sales_pitches")
           .select(
-            "id, company, website_url, slug, repo_url, preview_url, stage, views, last_viewed_at, sent_at, updated_at",
+            "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, requested_by, research, email_subject, email_body, notes, views, last_viewed_at, sent_at, updated_at",
           )
           .order("updated_at", { ascending: false })
           .limit(100)
@@ -878,9 +882,94 @@ function SALES_TOOLS(): Tool[] {
       },
     },
     {
+      name: "sales_add_pitch",
+      description:
+        "Start a redesign pitch when a teammate says they want to redesign (or have redesigned) a site. Research the company first, then pass: company, website_url, research (Markdown: what they do, who they serve, what the current site gets wrong and what the redesign fixes), an email written for them (email_subject, email_body; put the public link https://client.kretyastudio.com/<slug> in the body), requested_by (the teammate's name) and repo_url if the redesign is already on GitHub. The slug is made from the company unless given. Returns the pitch and its link. A pitch for a website that already has one is refused: update that one instead.",
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          company: { type: "string" },
+          website_url: { type: "string" },
+          contact_email: { type: "string" },
+          research: { type: "string", description: "Markdown" },
+          email_subject: { type: "string" },
+          email_body: { type: "string" },
+          requested_by: { type: "string" },
+          repo_url: { type: "string" },
+          notes: { type: "string" },
+          slug: {
+            type: "string",
+            description: "Optional: a-z, 0-9 and dashes, 2 to 40 characters",
+          },
+        },
+        required: ["company", "website_url"],
+      },
+      run: async (a, { db }) => {
+        const company = need(str(a.company), "company").slice(0, 120)
+        const website = need(str(a.website_url), "website_url").slice(0, 500)
+        const host = (u: string) =>
+          u
+            .toLowerCase()
+            .replace(/^https?:\/\//, "")
+            .replace(/^www\./, "")
+            .replace(/\/.*$/, "")
+        const existing = await rows<
+          { website_url: string | null; slug: string }[] | null
+        >(db.from("sales_pitches").select("website_url, slug"))
+        const twin = (existing ?? []).find(
+          (p) => p.website_url && host(p.website_url) === host(website),
+        )
+        if (twin)
+          throw new ToolError(
+            `This website already has a pitch (slug "${twin.slug}"): use sales_update_pitch`,
+          )
+        const taken = new Set((existing ?? []).map((p) => p.slug))
+        let slug = opt(a.slug)?.toLowerCase()
+        if (slug) {
+          if (!SLUG.test(slug))
+            throw new ToolError(
+              '"slug" must be a-z, 0-9 and dashes, 2 to 40 characters',
+            )
+          if (taken.has(slug)) throw new ToolError(`Slug "${slug}" is taken`)
+        } else {
+          const base = slugify(company) || slugify(host(website)) || "pitch"
+          slug = base
+          for (let n = 2; taken.has(slug); n++)
+            slug = `${base.slice(0, 40 - String(n).length - 1)}-${n}`
+        }
+        const repo = clip(a.repo_url, 500)
+        const pitch = await rows<Record<string, unknown>>(
+          db
+            .from("sales_pitches")
+            .insert({
+              company,
+              website_url: website,
+              slug,
+              contact_email: clip(a.contact_email, 200) ?? null,
+              research: clip(a.research, 12000) ?? null,
+              email_subject: clip(a.email_subject, 300) ?? null,
+              email_body: clip(a.email_body, 8000) ?? null,
+              requested_by: clip(a.requested_by, 80) ?? null,
+              notes: clip(a.notes, 4000) ?? null,
+              repo_url: repo ?? null,
+              // A repo means the redesign has started.
+              stage: repo ? "redesign" : "found",
+            })
+            .select("id, company, slug, stage")
+            .single(),
+        )
+        if (!pitch) throw new ToolError("Couldn't add the pitch")
+        return {
+          ...pitch,
+          link: `https://client.kretyastudio.com/${pitch.slug}`,
+        }
+      },
+    },
+    {
       name: "sales_update_pitch",
       description:
-        "Update a redesign pitch (by id or slug): after pushing the redesign to the hosting, set preview_url (https, where it runs; the pitch then goes live and its public link shows it) and repo_url. Can also set stage or notes. Never emails the prospect: a person sends the email from the app.",
+        "Update a redesign pitch (by id or slug): set repo_url when a teammate sends the GitHub link (a found pitch moves to redesign); after pushing the redesign to the hosting, set preview_url (https, where it runs; the pitch then goes live and its public link shows it). Can also revise the research, the email (email_subject, email_body), contact_email, requested_by, stage or notes. Never emails the prospect: a person sends the email from the app.",
       write: true,
       inputSchema: {
         type: "object",
@@ -891,12 +980,25 @@ function SALES_TOOLS(): Tool[] {
           preview_url: { type: "string", description: "https://…" },
           stage: { type: "string", enum: PITCH_STAGES },
           notes: { type: "string" },
+          research: { type: "string", description: "Markdown" },
+          email_subject: { type: "string" },
+          email_body: { type: "string" },
+          contact_email: { type: "string" },
+          requested_by: { type: "string" },
         },
       },
       run: async (a, { db }) => {
         const patch: Record<string, unknown> = {}
         if (a.repo_url !== undefined)
           patch.repo_url = clip(a.repo_url, 500) ?? null
+        for (const [key, max] of [
+          ["research", 12000],
+          ["email_subject", 300],
+          ["email_body", 8000],
+          ["contact_email", 200],
+          ["requested_by", 80],
+        ] as const)
+          if (a[key] !== undefined) patch[key] = clip(a[key], max) ?? null
         if (a.preview_url !== undefined) {
           const url = clip(a.preview_url, 500) ?? null
           if (url && !/^https:\/\//i.test(url))
@@ -910,6 +1012,15 @@ function SALES_TOOLS(): Tool[] {
         const id = opt(a.id)
         const slug = opt(a.slug)?.toLowerCase()
         if (!id && !slug) throw new ToolError('"id" or "slug" is required')
+        if (patch.repo_url && !stage) {
+          // A repo means the redesign has started (as in the app).
+          let current = db.from("sales_pitches").select("stage")
+          current = id ? current.eq("id", id) : current.eq("slug", slug!)
+          const row = await rows<{ stage: string } | null>(
+            current.maybeSingle(),
+          )
+          if (row?.stage === "found") patch.stage = "redesign"
+        }
         let q = db.from("sales_pitches").update(patch)
         q = id ? q.eq("id", id) : q.eq("slug", slug!)
         const pitch = await rows<Record<string, unknown> | null>(
