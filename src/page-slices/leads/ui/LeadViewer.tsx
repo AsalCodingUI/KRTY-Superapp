@@ -119,6 +119,13 @@ const SIDES = [
  * aside for dialogs and menus. In a browser these sites refuse to be
  * framed, so the page offers to open it in a new tab.
  */
+/** The site put away after its page goes, unless another site takes its
+ *  place first (a tab to another site, the list refetched): the next one
+ *  shows over it in one step (lead_show hides the rest), where hiding it
+ *  first left the see-through page over nothing for a frame or two. Off
+ *  Leads the page is white over it meanwhile. */
+let putAway = 0
+
 export function LeadViewer({
   id,
   fixed,
@@ -207,6 +214,7 @@ export function LeadViewer({
           chrome.style.setProperty("--lead-w", `${r.width}px`)
           chrome.style.setProperty("--lead-h", `${r.height}px`)
         }
+        window.clearTimeout(putAway)
         const focus = !opened
         opened = true
         const shown = await showLead(site.id, site.url, site.name, {
@@ -305,7 +313,20 @@ export function LeadViewer({
         if (next.length) window.setTimeout(recheck, 180)
       })
     }
-    const overlays = new MutationObserver(recheck)
+    const overlays = new MutationObserver((records) => {
+      // A style change only moves what's there (a popover repositioning,
+      // a panel sliding): with nothing over the site it's an animation
+      // elsewhere on the page, every frame, so it isn't measured. New
+      // overlays come as added nodes or data-open.
+      if (
+        !holes.length &&
+        !carve.left &&
+        !carve.right &&
+        records.every((r) => r.attributeName === "style")
+      )
+        return
+      recheck()
+    })
     // A panel sliding in is measured again once it has arrived (mid-slide
     // it's 1.5rem short, and the site was laid over its edge).
     document.addEventListener("transitionend", recheck, true)
@@ -368,7 +389,8 @@ export function LeadViewer({
       document.removeEventListener("visibilitychange", back)
       document.removeEventListener("mousemove", onMove)
       if (holes.length) void holeLead(site.id, [])
-      void hideLeads()
+      window.clearTimeout(putAway)
+      putAway = window.setTimeout(() => void hideLeads(), 150)
     }
   }, [site])
 

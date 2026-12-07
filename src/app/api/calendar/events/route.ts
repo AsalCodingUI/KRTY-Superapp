@@ -60,19 +60,18 @@ export async function GET(request: NextRequest) {
       )
     }
 
-    const items = await fetchGoogleCalendarEvents({
-      accessToken,
-      calendarId: env.calendarId,
-      timeMin: start,
-      timeMax: end,
-    })
-
     // The Sharing Santuy series only holds the Meet room; the calendar shows
-    // the sessions (with presenter) from the rotation instead.
-    const { data: santuy } = await supabase
-      .from("santuy_settings")
-      .select("google_event_id")
-      .maybeSingle()
+    // the sessions (with presenter) from the rotation instead. Read while
+    // Google answers.
+    const [items, { data: santuy }] = await Promise.all([
+      fetchGoogleCalendarEvents({
+        accessToken,
+        calendarId: env.calendarId,
+        timeMin: start,
+        timeMax: end,
+      }),
+      supabase.from("santuy_settings").select("google_event_id").maybeSingle(),
+    ])
     const santuyEventId = santuy?.google_event_id
 
     const events = items

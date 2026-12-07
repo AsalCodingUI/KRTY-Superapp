@@ -186,8 +186,13 @@ export async function fetchLatestMacRelease(
       files?.some((f: { name: string }) => f.name === fileOf(version)),
     )
   }
+  // The newest first (almost always there: one request), the next four
+  // together only if it isn't.
   const top = posts.slice(0, 5)
-  const found = await Promise.all(top.map((post) => has(post.version)))
+  const found =
+    top.length && (await has(top[0].version))
+      ? [true]
+      : [false, ...(await Promise.all(top.slice(1).map((p) => has(p.version))))]
   const post = top[found.indexOf(true)]
   if (post)
     return {

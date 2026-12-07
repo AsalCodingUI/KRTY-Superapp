@@ -1,13 +1,5 @@
-import { LeadViewer } from "@/page-slices/leads/ui/LeadViewer"
-
-export const dynamic = "force-dynamic"
-
-/** One Leads site: in Kretya Flow its web view over the sheet. */
-export default async function LeadRoute({
-  params,
-}: {
-  params: Promise<{ id: string }>
-}) {
-  const { id } = await params
-  return <LeadViewer id={id} />
+/** One Leads site: shown by the Leads layout (LeadRouteViewer), so it
+ *  stays put from one site to the next. */
+export default function LeadRoute() {
+  return null
 }
