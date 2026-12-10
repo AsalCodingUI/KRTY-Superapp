@@ -179,9 +179,10 @@ const id = {
   deployNoRepo: "Isi link GitHub-nya dulu",
   viewsLabel: "Dibuka",
   editPitch: "Edit pitch",
-  editPitchDesc: "Data pitch ini. Hosting biasanya diisi AI setelah deploy.",
-  pitchHosting: "Hosting (Niagahoster)",
-  hostingInvalid: "Alamat hosting harus diawali https://",
+  editPitchDesc:
+    "Data pitch ini. Ganti GitHub atau link publik, Mikel deploy ulang sendiri.",
+  pitchSlugMoved:
+    "Link berubah: setelah disimpan Mikel deploy ke link baru, dan link di email ikut diganti.",
   emailHint: "Kirim lewat email kamu sendiri, lalu tandai terkirim.",
 }
 
@@ -361,9 +362,9 @@ const en: Record<keyof typeof id, string> = {
   viewsLabel: "Opened",
   editPitch: "Edit pitch",
   editPitchDesc:
-    "This pitch's details. The AI usually fills the hosting after deploying.",
-  pitchHosting: "Hosting (Niagahoster)",
-  hostingInvalid: "The hosting address must start with https://",
+    "This pitch's details. Change GitHub or the public link and Mikel deploys again by himself.",
+  pitchSlugMoved:
+    "New link: once saved Mikel deploys to it, and the link in the email changes too.",
   emailHint: "Send it from your own email, then mark it sent.",
 }
 

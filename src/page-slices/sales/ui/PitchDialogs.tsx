@@ -357,7 +357,6 @@ function EditPitchForm({
     website_url: pitch.website_url ?? "",
     contact_email: pitch.contact_email ?? "",
     repo_url: pitch.repo_url ?? "",
-    preview_url: pitch.preview_url ?? "",
     slug: pitch.slug,
     notes: pitch.notes ?? "",
   })
@@ -375,10 +374,16 @@ function EditPitchForm({
     e.preventDefault()
     if (!SLUG_PATTERN.test(form.slug))
       return setError({ key: "slug", text: t("pitchSlugInvalid") })
-    const hosting = withScheme(form.preview_url).trim()
-    if (hosting && !/^https:\/\//i.test(hosting))
-      return setError({ key: "preview_url", text: t("hostingInvalid") })
     const repo = orNull(withScheme(form.repo_url))
+    // Mikel deploys again when the repo changes, or when a deployed site
+    // moves to a new link (its folder is named after the slug); until he's
+    // done the pitch has no hosting, so it can't be marked sent.
+    const moved = form.slug !== pitch.slug && Boolean(pitch.preview_url)
+    const redeploy = Boolean(repo) && (repo !== pitch.repo_url || moved)
+    // With the closing slash, so "/aracor/" never matches "/aracor-2/".
+    const oldLink = `${bare(pitchUrl(pitch.slug))}/`
+    const relink = (text: string | null) =>
+      text && text.split(oldLink).join(`${bare(pitchUrl(form.slug))}/`)
     writer.update.mutate(
       {
         id: pitch.id,
@@ -387,7 +392,14 @@ function EditPitchForm({
           website_url: orNull(withScheme(form.website_url)),
           contact_email: orNull(form.contact_email),
           repo_url: repo,
-          preview_url: hosting || null,
+          ...(moved ? { preview_url: null } : {}),
+          // The email still pointing at the old link follows the new one.
+          ...(form.slug !== pitch.slug && !sent
+            ? {
+                email_subject: relink(pitch.email_subject),
+                email_body: relink(pitch.email_body),
+              }
+            : {}),
           slug: form.slug,
           notes: orNull(form.notes),
           // A repo means the redesign has started.
@@ -397,12 +409,7 @@ function EditPitchForm({
       {
         onSuccess: () => {
           toast.success(t("pitchSaved"))
-          // A new GitHub link goes onto the hosting at once.
-          if (
-            repo &&
-            repo !== pitch.repo_url &&
-            (hosting || null) === pitch.preview_url
-          )
+          if (redeploy)
             deploy.mutate(pitch.id, {
               onSuccess: () => toast.success(t("deployAsked")),
             })
@@ -461,15 +468,11 @@ function EditPitchForm({
             maxLength: 200,
             placeholder: "hello@…",
           })}
-          {field("repo_url", "GitHub", {
-            inputMode: "url",
-            placeholder: "github.com/…",
-          })}
-          {field("preview_url", t("pitchHosting"), {
-            inputMode: "url",
-            placeholder: "https://…",
-          })}
         </div>
+        {field("repo_url", "GitHub", {
+          inputMode: "url",
+          placeholder: "github.com/…",
+        })}
         <div className="gap-field flex flex-col">
           <Label htmlFor="edit-pitch-slug">{t("pitchSlug")}</Label>
           <InputGroup>
@@ -497,7 +500,11 @@ function EditPitchForm({
                 : "text-tertiary-foreground text-meta"
             }
           >
-            {error?.key === "slug" ? error.text : t("pitchSlugHint")}
+            {error?.key === "slug"
+              ? error.text
+              : form.slug !== pitch.slug && pitch.preview_url && form.repo_url
+                ? t("pitchSlugMoved")
+                : t("pitchSlugHint")}
           </p>
         </div>
         <div className="gap-field flex flex-col">
