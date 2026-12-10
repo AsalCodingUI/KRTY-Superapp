@@ -47,6 +47,7 @@ import { JobBrief } from "./JobBrief"
 import {
   FIT_LABEL,
   KIND_LABEL,
+  SOURCE_BADGE,
   useJobWriter,
   useJobs,
   type Job,
@@ -213,6 +214,17 @@ export function JobsPage() {
   )
 }
 
+/** Where the job is from (Dribbble pink, Behance blue) and what it is. */
+function JobTags({ job }: { job: Job }) {
+  const t = useT("sales")
+  return (
+    <>
+      <Badge variant={SOURCE_BADGE[job.source]}>{SITE[job.source]}</Badge>
+      <Badge variant="secondary">{t(KIND_LABEL[job.kind])}</Badge>
+    </>
+  )
+}
+
 function JobRow({
   job,
   active,
@@ -239,8 +251,8 @@ function JobRow({
             className="text-warning size-3.5 shrink-0"
           />
         )}
+        <JobTags job={job} />
         <span className="truncate">
-          {SITE[job.source]} · {t(KIND_LABEL[job.kind])} ·{" "}
           {formatDistanceToNowStrict(new Date(job.created_at), {
             addSuffix: true,
             locale: dateLocale,
@@ -306,8 +318,8 @@ function JobDetail({
           a way to copy its link or open it on the site (as Outreach). */}
       <div className="border-border flex shrink-0 items-center gap-2 border-b px-6 pt-3 pb-3 lg:pt-5">
         <div className="text-muted-foreground text-meta flex h-9 min-w-0 flex-1 items-center gap-1.5">
+          <JobTags job={job} />
           <span className="truncate">
-            {SITE[job.source]} · {t(KIND_LABEL[job.kind])} ·{" "}
             {t("foundBy", { name: job.found_by, date: when(job.created_at) })}
           </span>
         </div>

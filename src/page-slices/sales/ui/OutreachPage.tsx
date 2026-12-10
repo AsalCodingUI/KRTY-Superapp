@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils"
 import { siteConfig } from "@/app/siteConfig"
 import { copyText } from "@/shared/context-menu"
 import { useDateLocale, useT } from "@/shared/i18n/client"
+import type { MessageKey } from "@/shared/i18n/messages"
 import { pitchUrl } from "@/shared/lib/client-site"
 import { RiAddLine, RiMoreFill, RiSearchLine } from "@/shared/ui/lucide-icons"
 import {
@@ -49,6 +50,7 @@ import {
   Copy,
   Mail,
   Send,
+  Sparkles,
 } from "@/components/icons"
 import { format, formatDistanceToNowStrict } from "date-fns"
 import Link from "next/link"
@@ -60,9 +62,12 @@ import {
   useEmailTemplate,
   usePitchWriter,
   usePitches,
+  researchPending,
+  useResearchPitch,
   type Pitch,
   type PitchPatch,
   type PitchStage,
+  type ResearchError,
 } from "../model/pitches"
 import { EditPitchDialog, NewPitchDialog, TemplateDialog } from "./PitchDialogs"
 
@@ -329,6 +334,13 @@ function PitchRow({
 }
 
 /** As a job's detail: bar, title + badge, facts, notes, the email, actions. */
+const RESEARCH_ERROR: Record<ResearchError, MessageKey<"sales">> = {
+  no_website: "researchNoWebsite",
+  rate_limited: "researchRateLimited",
+  not_configured: "researchNotConfigured",
+  upstream: "researchFailed",
+}
+
 function PitchDetail({
   pitch,
   onPatch,
@@ -346,6 +358,16 @@ function PitchDetail({
   const dateLocale = useDateLocale()
   const { data: template } = useEmailTemplate()
   const [deleting, setDeleting] = useState(false)
+  const research = useResearchPitch()
+  const researching = research.isPending || researchPending(pitch)
+  const runResearch = () =>
+    research.mutate(pitch.id, {
+      onSuccess: () => toast.success(t("researchAsked")),
+      onError: (error) =>
+        toast.error(
+          t(RESEARCH_ERROR[error.message as ResearchError] ?? "researchFailed"),
+        ),
+    })
   const link = pitchUrl(pitch.slug)
   const live = Boolean(pitch.preview_url)
   const editable = pitch.stage !== "sent" && pitch.stage !== "replied"
@@ -498,14 +520,42 @@ function PitchDetail({
             </dl>
           </div>
 
-          {pitch.research && (
+          {(pitch.research || pitch.website_url) && (
             <section className="flex flex-col gap-2">
-              <h3 className="text-muted-foreground text-meta">
-                {t("pitchResearch")}
-              </h3>
-              <Markdown className="text-foreground/90 text-sm leading-relaxed">
-                {pitch.research}
-              </Markdown>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-muted-foreground text-meta">
+                  {t("pitchResearch")}
+                </h3>
+                {pitch.website_url && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground hover:text-foreground -my-1"
+                    disabled={researching}
+                    onClick={runResearch}
+                  >
+                    {researching ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <Sparkles data-icon="inline-start" />
+                    )}
+                    {pitch.research ? t("researchRerun") : t("researchRun")}
+                  </Button>
+                )}
+              </div>
+              {researching ? (
+                <p className="text-muted-foreground text-sm">
+                  {t("researchReading")}
+                </p>
+              ) : pitch.research ? (
+                <Markdown className="text-foreground/90 text-sm leading-relaxed">
+                  {pitch.research}
+                </Markdown>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  {t("researchEmpty")}
+                </p>
+              )}
             </section>
           )}
 

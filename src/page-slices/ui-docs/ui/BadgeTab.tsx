@@ -33,7 +33,8 @@ const VARIANTS = [
   ["info", "Terjadwal, terkirim, hari ini"],
   ["secondary", "Netral: draft, selesai, label biasa"],
   ["outline", "Belum mulai (draft kontrak)"],
-  ["default", "Aksen brand, jarang (Lead, Baru)"],
+  ["default", "Aksen brand, jarang (Lead, Baru, Outreach)"],
+  ["pink", "Tag sumber Dribbble (Sales), bukan status"],
 ] as const
 
 const RULES: [string, string][] = [

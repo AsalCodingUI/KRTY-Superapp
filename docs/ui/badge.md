@@ -53,7 +53,8 @@ warning 11, success 9, info 6, destructive 4, default 3.
 | `info`          | Scheduled, sent, current / upcoming        | Terkirim, Dijadwalkan, Hari ini         |
 | `secondary`     | Neutral: draft, ended, a plain label       | Draft, Selesai, Meets                   |
 | `outline`       | Not started yet (contract draft)           | Draft (kontrak)                         |
-| `default`       | Brand accent, rare (a "Lead" / "Baru" tag) | —                                       |
+| `default`       | Brand accent, rare (a "Lead" / "Baru" tag) | Outreach (Sales source)                 |
+| `pink`          | Marketplace tag only (Dribbble), not state | Dribbble (Sales source)                 |
 | `ghost`, `link` | Not for status (base shadcn leftovers)     | —                                       |
 
 ## Rules
@@ -85,6 +86,7 @@ warning 11, success 9, info 6, destructive 4, default 3.
 | Process step (portal, panel) | done → success · open → secondary                                                                                   | `StepStatusBadge`, `projects/ui/workspace/StepStatusBadge.tsx` |
 | Policy (card)                | has draft → warning · draft → secondary · archived → secondary                                                      | `POLICY_STATUS_VARIANT`, `policies/ui/PoliciesPage.tsx`        |
 | Calendar RSVP                | accepted → success · pending → warning · declined → destructive (icon only)                                         | `RSVP`, `widgets/event-calendar/ui/components/GuestList.tsx`   |
+| Sales source (deal, job)     | dribbble → pink · behance → info · outreach → default · others → secondary                                          | `SOURCE_BADGE`, `sales/model/data.ts`                          |
 | Payment method               | inactive → secondary "Nonaktif" · stale → warning "Perlu dicek"                                                     | `InvoiceSettingsDialog.tsx` (methods tab)                      |
 
 **Project and task status are glyphs, not badges**

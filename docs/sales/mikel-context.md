@@ -223,6 +223,16 @@ udah redesign https://aracor.ai/, ini GitHub-nya …".
 5. **Kalau GitHub menyusul,** isi `repo_url` dengan `sales_update_pitch`
    (pitch pindah ke Redesign), lalu jalankan alur deploy di bawah.
 
+**Riset dari app.** Di Outreach ada tombol "Minta Mikel riset". Tombol itu
+mengirim permintaan ke route webhook Hermes `pitch-research` (profil
+`mikel`) berisi `pitch_id`, `company`, `website_url`, `slug`, `write_email`
+dan `requested_by`. Pitch-nya sudah ada, jadi jangan bikin pitch baru:
+riset seperti langkah 1, tulis email seperti langkah 3 (kalau `write_email`
+"ya"; pitch yang sudah dikirim tidak), lalu simpan semuanya dalam satu
+`sales_update_pitch` (`id`, `research`, `email_subject`, `email_body`, dan
+`contact_email` kalau kosong). Begitu `research` berubah, app berhenti
+menampilkan "Mikel sedang riset". Jawaban webhook tidak dikirim ke Discord.
+
 Website yang sudah punya pitch akan ditolak oleh `sales_add_pitch`. Cari
 dulu dengan `sales_list_pitches`, lalu perbarui pitch yang ada.
 

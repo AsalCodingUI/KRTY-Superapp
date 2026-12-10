@@ -45,6 +45,8 @@ export type Pitch = {
   notes: string | null
   /** Mikel's look at the company (Markdown), from sales_add_pitch. */
   research: string | null
+  /** Mikel was asked to research it (cleared when his research lands). */
+  research_requested_at: string | null
   /** Who asked for the redesign: a name, since asks come from Discord too. */
   requested_by: string | null
   views: number
@@ -62,7 +64,7 @@ export type PitchPatch = Partial<
 export type EmailTemplate = { subject: string; body: string }
 
 const COLUMNS =
-  "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, email_subject, email_body, notes, research, requested_by, views, last_viewed_at, sent_at, deal_id, created_at, updated_at"
+  "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, email_subject, email_body, notes, research, research_requested_at, requested_by, views, last_viewed_at, sent_at, deal_id, created_at, updated_at"
 const PITCHES = "sales_pitches" as never
 const TEMPLATES = "sales_templates" as never
 const TEMPLATE_KEY = "redesign_pitch"
@@ -222,5 +224,48 @@ export function useSaveEmailTemplate() {
     },
     onSuccess: (_d, template) =>
       queryClient.setQueryData(pitchKeys.template, template),
+  })
+}
+
+export type ResearchError =
+  | "no_website"
+  | "rate_limited"
+  | "not_configured"
+  | "upstream"
+
+/** Asked this recently and no research back yet: Mikel is on it. */
+const RESEARCH_WORKING_MS = 20 * 60 * 1000
+export const researchPending = (pitch: Pitch) =>
+  pitch.research_requested_at !== null &&
+  Date.now() - new Date(pitch.research_requested_at).getTime() <
+    RESEARCH_WORKING_MS
+
+/**
+ * "Minta Mikel riset": the server asks Mikel (Hermes) to research the
+ * pitch; his brief comes back into `research` through /api/mcp, and the
+ * list's realtime refresh shows it. Rejects with a ResearchError as the
+ * message.
+ */
+export function useResearchPitch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const res = await fetch(`/api/sales/pitches/${id}/research`, {
+        method: "POST",
+      }).catch(() => null)
+      const body = (await res?.json().catch(() => null)) as {
+        research_requested_at?: string
+        error?: ResearchError
+      } | null
+      if (!res?.ok || !body?.research_requested_at)
+        throw new Error(body?.error ?? "upstream")
+      return { id, research_requested_at: body.research_requested_at }
+    },
+    onSuccess: ({ id, research_requested_at }) =>
+      queryClient.setQueryData<Pitch[]>(pitchKeys.list, (prev) =>
+        (prev ?? []).map((p) =>
+          p.id === id ? { ...p, research_requested_at } : p,
+        ),
+      ),
   })
 }

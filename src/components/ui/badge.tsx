@@ -20,6 +20,8 @@ const badgeVariants = cva(
         success: "bg-success-subtle text-success-ink [a]:hover:brightness-95",
         warning: "bg-warning-subtle text-warning-ink [a]:hover:brightness-95",
         info: "bg-info-subtle text-blue-11 [a]:hover:brightness-95",
+        // A marketplace tag (Dribbble), not a state: see docs/ui/badge.md.
+        pink: "bg-pink-3 text-pink-11 [a]:hover:brightness-95",
       },
     },
     defaultVariants: {

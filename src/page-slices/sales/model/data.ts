@@ -1,5 +1,6 @@
 "use client"
 
+import type { BadgeVariant } from "@/components/ui/badge"
 import { createClient } from "@/shared/api/supabase/client"
 import { useRealtimeRefresh } from "@/shared/hooks/useRealtimeRefresh"
 import type { MessageKey } from "@/shared/i18n/messages"
@@ -50,6 +51,18 @@ export const SOURCE_LABEL: Record<DealSource, SalesKey> = {
   referral: "sourceReferral",
   website: "sourceWebsite",
   other: "sourceOther",
+}
+
+/** Where a deal or job came from, told apart at a glance: Dribbble pink,
+ *  Behance blue (their own colours), our Outreach the brand accent. */
+export const SOURCE_BADGE: Record<DealSource, BadgeVariant> = {
+  dribbble: "pink",
+  behance: "info",
+  outreach: "default",
+  email: "secondary",
+  referral: "secondary",
+  website: "secondary",
+  other: "secondary",
 }
 
 export type Deal = {

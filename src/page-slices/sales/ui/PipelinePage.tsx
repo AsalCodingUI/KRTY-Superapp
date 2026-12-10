@@ -25,7 +25,7 @@ import {
   type DropAnimation,
 } from "@dnd-kit/core"
 import { format, isBefore, parseISO, startOfDay } from "date-fns"
-import { memo, useEffect, useMemo, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import {
   DEAL_STAGES,
@@ -34,10 +34,11 @@ import {
   useDealWriter,
   useDeals,
   type Deal,
-  type DealSource,
   type DealStage,
+  SOURCE_BADGE,
 } from "../model/data"
 import { DealFormDialog } from "./DealFormDialog"
+import { DealSheet } from "./DealSheet"
 import { StageDot } from "./StageDot"
 
 /**
@@ -45,7 +46,7 @@ import { StageDot } from "./StageDot"
  * Dibalas → Deal). Most moves happen on their own (a sent job or pitch →
  * Dihubungi, a replied pitch → Dibalas), so a person mostly marks the
  * outcome. Gagal stays off the board until asked for. Drag a card to move
- * it; click it to edit.
+ * it; click it to open it (DealSheet), and edit from there.
  */
 export function PipelinePage() {
   const t = useT("sales")
@@ -53,6 +54,8 @@ export function PipelinePage() {
   const writer = useDealWriter(() => toast.error(t("errSave")))
   // null: closed; "new": add; otherwise the deal being edited.
   const [form, setForm] = useState<Deal | "new" | null>(null)
+  // The deal open in the side panel (by id, so it follows the board).
+  const [openId, setOpenId] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [showLost, setShowLost] = useState(false)
   // A click opens the deal; only a 6px+ drag moves it.
@@ -67,6 +70,8 @@ export function PipelinePage() {
     return groups
   }, [deals])
   const active = deals.find((d) => d.id === activeId) ?? null
+  const opened = deals.find((d) => d.id === openId) ?? null
+  const open = useCallback((deal: Deal) => setOpenId(deal.id), [])
   const columns = showLost ? DEAL_STAGES : BOARD_STAGES
 
   const onDragEnd = (event: DragEndEvent) => {
@@ -123,7 +128,7 @@ export function PipelinePage() {
                 key={stage}
                 stage={stage}
                 deals={byStage[stage]}
-                onOpen={setForm}
+                onOpen={open}
               />
             ))}
           </div>
@@ -132,6 +137,11 @@ export function PipelinePage() {
           </DragOverlay>
         </DndContext>
       )}
+      <DealSheet
+        deal={opened}
+        onOpenChange={(isOpen) => !isOpen && setOpenId(null)}
+        onEdit={setForm}
+      />
       <DealFormDialog
         deal={form === "new" ? null : form}
         open={form !== null}
@@ -224,17 +234,6 @@ const DraggableCard = memo(function DraggableCard({
     </div>
   )
 })
-
-/** Outreach (our own pitches) stands out from the marketplaces. */
-const SOURCE_BADGE: Record<DealSource, "info" | "default" | "secondary"> = {
-  outreach: "info",
-  dribbble: "default",
-  behance: "default",
-  email: "secondary",
-  referral: "secondary",
-  website: "secondary",
-  other: "secondary",
-}
 
 /** Meta line (source · follow-up), title, then company and value. */
 function DealCard({
