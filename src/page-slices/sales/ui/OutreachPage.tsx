@@ -51,6 +51,7 @@ import {
   Mail,
   Send,
   Sparkles,
+  TriangleAlert,
 } from "@/components/icons"
 import { format, formatDistanceToNowStrict } from "date-fns"
 import Link from "next/link"
@@ -62,12 +63,14 @@ import {
   useEmailTemplate,
   usePitchWriter,
   usePitches,
+  deployPending,
   researchPending,
+  useDeployPitch,
   useResearchPitch,
   type Pitch,
   type PitchPatch,
   type PitchStage,
-  type ResearchError,
+  type MikelError,
 } from "../model/pitches"
 import { EditPitchDialog, NewPitchDialog, TemplateDialog } from "./PitchDialogs"
 
@@ -239,10 +242,15 @@ export function OutreachPage() {
           <PitchDetail
             key={selected.id}
             pitch={selected}
-            onPatch={(patch, done) =>
+            onPatch={(patch, done, after) =>
               writer.update.mutate(
                 { id: selected.id, patch },
-                { onSuccess: () => done && toast.success(done) },
+                {
+                  onSuccess: () => {
+                    if (done) toast.success(done)
+                    after?.()
+                  },
+                },
               )
             }
             onEdit={() => setEditing(selected)}
@@ -334,8 +342,9 @@ function PitchRow({
 }
 
 /** As a job's detail: bar, title + badge, facts, notes, the email, actions. */
-const RESEARCH_ERROR: Record<ResearchError, MessageKey<"sales">> = {
+const MIKEL_ERROR: Record<MikelError, MessageKey<"sales">> = {
   no_website: "researchNoWebsite",
+  no_repo: "deployNoRepo",
   rate_limited: "researchRateLimited",
   not_configured: "researchNotConfigured",
   upstream: "researchFailed",
@@ -349,7 +358,7 @@ function PitchDetail({
   onDelete,
 }: {
   pitch: Pitch
-  onPatch: (patch: PitchPatch, done?: string) => void
+  onPatch: (patch: PitchPatch, done?: string, after?: () => void) => void
   onEdit: () => void
   onEditTemplate: () => void
   onDelete: () => void
@@ -365,7 +374,7 @@ function PitchDetail({
       onSuccess: () => toast.success(t("researchAsked")),
       onError: (error) =>
         toast.error(
-          t(RESEARCH_ERROR[error.message as ResearchError] ?? "researchFailed"),
+          t(MIKEL_ERROR[error.message as MikelError] ?? "researchFailed"),
         ),
     })
   const link = pitchUrl(pitch.slug)
@@ -400,15 +409,6 @@ function PitchDetail({
     ],
     [t("pitchEmail"), pitch.contact_email],
     [t("pitchRequestedBy"), pitch.requested_by],
-    ["GitHub", pitch.repo_url ? <Ext href={pitch.repo_url} /> : null],
-    [
-      t("stepHosting"),
-      pitch.preview_url ? (
-        <Ext href={pitch.preview_url} />
-      ) : (
-        <span className="text-muted-foreground">{t("hostingWaiting")}</span>
-      ),
-    ],
   ]
 
   return (
@@ -519,6 +519,10 @@ function PitchDetail({
               ))}
             </dl>
           </div>
+
+          {pitch.stage !== "closed" && (
+            <RedesignSection pitch={pitch} onPatch={onPatch} />
+          )}
 
           {(pitch.research || pitch.website_url) && (
             <section className="flex flex-col gap-2">
@@ -688,6 +692,118 @@ function PitchDetail({
   )
 }
 
+/**
+ * The redesign's way to the prospect: paste the GitHub link and Mikel
+ * builds it onto preview.kretyastudio.com/<slug>/ (asked at once), then
+ * its state: deploying, failed (his reason), live, or not yet.
+ */
+function RedesignSection({
+  pitch,
+  onPatch,
+}: {
+  pitch: Pitch
+  onPatch: (patch: PitchPatch, done?: string, after?: () => void) => void
+}) {
+  const t = useT("sales")
+  const deploy = useDeployPitch()
+  const [repo, setRepo] = useState("")
+  const deploying = deploy.isPending || deployPending(pitch)
+  const runDeploy = () =>
+    deploy.mutate(pitch.id, {
+      onSuccess: () => toast.success(t("deployAsked")),
+      onError: (error) =>
+        toast.error(
+          t(MIKEL_ERROR[error.message as MikelError] ?? "researchFailed"),
+        ),
+    })
+  const saveRepo = (e: React.FormEvent) => {
+    e.preventDefault()
+    const value = repo.trim()
+    if (!value) return
+    const url = /^https?:\/\//i.test(value) ? value : `https://${value}`
+    onPatch(
+      {
+        repo_url: url,
+        // A repo means the redesign has started.
+        ...(pitch.stage === "found" ? { stage: "redesign" as const } : {}),
+      },
+      undefined,
+      runDeploy,
+    )
+  }
+
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="text-muted-foreground text-meta">{t("redesignTitle")}</h3>
+      {!pitch.repo_url ? (
+        <>
+          <form onSubmit={saveRepo} className="flex items-center gap-2">
+            <Input
+              aria-label="GitHub"
+              placeholder={t("repoPlaceholder")}
+              value={repo}
+              maxLength={500}
+              onChange={(e) => setRepo(e.target.value)}
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" disabled={!repo.trim() || deploying}>
+              {t("repoSaveDeploy")}
+            </Button>
+          </form>
+          <p className="text-tertiary-foreground text-meta">
+            {t("repoHint", { link: shortLink(pitch.slug) })}
+          </p>
+        </>
+      ) : (
+        <div className="rounded-card border-border text-meta flex flex-col gap-2 border px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="text-muted-foreground shrink-0">GitHub</span>
+            <span className="min-w-0 truncate">
+              <Ext href={pitch.repo_url} />
+            </span>
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            {deploying ? (
+              <span className="text-muted-foreground flex min-w-0 items-center gap-1.5">
+                <Spinner className="size-3.5 shrink-0" />
+                {t("deployingLong")}
+              </span>
+            ) : pitch.deploy_error ? (
+              <span className="text-warning-ink flex min-w-0 items-start gap-1.5">
+                <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
+                <span>{t("deployFailed", { reason: pitch.deploy_error })}</span>
+              </span>
+            ) : pitch.preview_url ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Check className="text-success-ink size-3.5 shrink-0" />
+                <span className="truncate">
+                  <Ext href={pitch.preview_url} />
+                </span>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">{t("notDeployed")}</span>
+            )}
+            {!deploying && (
+              <Button
+                variant={pitch.preview_url ? "ghost" : "outline"}
+                size="sm"
+                className="-my-1 ml-auto shrink-0"
+                onClick={runDeploy}
+              >
+                {pitch.preview_url
+                  ? t("redeploy")
+                  : pitch.deploy_error
+                    ? t("deployRetry")
+                    : t("deploy")}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 function Ext({ href }: { href: string }) {
   return (
     <a
@@ -720,7 +836,13 @@ function StatusNote({
     return (
       <span className="text-muted-foreground text-meta flex items-center gap-1.5">
         <Clock className="size-3.5 shrink-0" />
-        {t("hostingWaiting")}
+        {!pitch.repo_url
+          ? t("waitingRepo")
+          : deployPending(pitch)
+            ? t("deploying")
+            : pitch.deploy_error
+              ? t("deployFailedShort")
+              : t("hostingWaiting")}
       </span>
     )
   return null

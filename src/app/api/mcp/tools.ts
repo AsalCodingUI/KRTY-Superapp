@@ -1000,7 +1000,7 @@ function SALES_TOOLS(): Tool[] {
     {
       name: "sales_update_pitch",
       description:
-        "Update a redesign pitch (by id or slug): set repo_url when a teammate sends the GitHub link (a found pitch moves to redesign); after pushing the redesign to the hosting, set preview_url (https, where it runs: https://preview.kretyastudio.com/<slug>/; the pitch then goes live). Can also revise the research, the email (email_subject, email_body), contact_email, requested_by, stage or notes. Never emails the prospect: a person sends the email from the app.",
+        "Update a redesign pitch (by id or slug): set repo_url when a teammate sends the GitHub link (a found pitch moves to redesign); after pushing the redesign to the hosting, set preview_url (https, where it runs: https://preview.kretyastudio.com/<slug>/; the pitch then goes live). When a deploy fails, set deploy_error to why, in a short sentence a designer understands (the app shows it on the pitch). Can also revise the research, the email (email_subject, email_body), contact_email, requested_by, stage or notes. Never emails the prospect: a person sends the email from the app.",
       write: true,
       inputSchema: {
         type: "object",
@@ -1016,10 +1016,19 @@ function SALES_TOOLS(): Tool[] {
           email_body: { type: "string" },
           contact_email: { type: "string" },
           requested_by: { type: "string" },
+          deploy_error: {
+            type: "string",
+            description: "Why the deploy failed (short, plain words)",
+          },
         },
       },
       run: async (a, { db }) => {
         const patch: Record<string, unknown> = {}
+        // Either answer ends a deploy the app asked for.
+        if (a.deploy_error !== undefined) {
+          patch.deploy_error = clip(a.deploy_error, 1000) ?? null
+          patch.deploy_requested_at = null
+        }
         if (a.repo_url !== undefined)
           patch.repo_url = clip(a.repo_url, 500) ?? null
         for (const [key, max] of [
@@ -1035,6 +1044,10 @@ function SALES_TOOLS(): Tool[] {
           if (url && !/^https:\/\//i.test(url))
             throw new ToolError('"preview_url" must start with https://')
           patch.preview_url = url
+          if (url) {
+            patch.deploy_requested_at = null
+            patch.deploy_error = null
+          }
         }
         const stage = oneOf(a.stage, PITCH_STAGES, "stage")
         if (stage) patch.stage = stage

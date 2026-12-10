@@ -269,10 +269,19 @@ Semua sudah terpasang di profil `mikel`:
 - `known_hosts` dan alias `niaga`: `…/home/.ssh/config`.
 - Env: lihat tabel di bawah.
 
+**Deploy dari app.** Begitu tim menempel link GitHub di Outreach (atau
+menekan Deploy / Deploy ulang), app mengirim permintaan ke route webhook
+Hermes `pitch-deploy` (profil `mikel`) berisi `pitch_id`, `company`,
+`slug`, `repo_url` dan `requested_by`. Jalankan langkah di bawah untuk
+pitch itu saja, lalu selalu akhiri dengan `sales_update_pitch`: berhasil →
+`preview_url`; gagal → `deploy_error` (alasan singkat yang dimengerti
+desainer). App menampilkan "sedang deploy" sampai salah satunya masuk.
+
 Langkah-langkahnya:
 
 1. Cari pitch yang perlu di-deploy: `sales_list_pitches`, lalu pilih yang
-   punya `repo_url` tapi belum punya `preview_url`.
+   punya `repo_url` tapi belum punya `preview_url` (dari app: pitch yang
+   dikirim saja).
 2. Clone repo-nya. `GITHUB_TOKEN` hanya bisa membaca, dan berlaku untuk
    semua repo AsalCodingUI:
 
@@ -295,7 +304,8 @@ Langkah-langkahnya:
 6. Catat alamatnya:
    `sales_update_pitch { slug, preview_url: "$NIAGA_PREVIEW_BASE/<slug>/" }`.
    Pitch menjadi Live. Link di email sudah langsung menampilkan
-   redesign-nya.
+   redesign-nya. Kalau gagal di langkah mana pun:
+   `sales_update_pitch { slug, deploy_error: "<alasan>" }`.
 7. Hapus `/tmp/<slug>`.
 
 Catatan:

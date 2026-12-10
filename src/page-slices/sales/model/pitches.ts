@@ -47,6 +47,10 @@ export type Pitch = {
   research: string | null
   /** Mikel was asked to research it (cleared when his research lands). */
   research_requested_at: string | null
+  /** Mikel was asked to deploy it (cleared when preview_url or an error lands). */
+  deploy_requested_at: string | null
+  /** Why Mikel's last deploy failed. */
+  deploy_error: string | null
   /** Who asked for the redesign: a name, since asks come from Discord too. */
   requested_by: string | null
   views: number
@@ -64,7 +68,7 @@ export type PitchPatch = Partial<
 export type EmailTemplate = { subject: string; body: string }
 
 const COLUMNS =
-  "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, email_subject, email_body, notes, research, research_requested_at, requested_by, views, last_viewed_at, sent_at, deal_id, created_at, updated_at"
+  "id, company, website_url, contact_email, slug, repo_url, preview_url, stage, email_subject, email_body, notes, research, research_requested_at, deploy_requested_at, deploy_error, requested_by, views, last_viewed_at, sent_at, deal_id, created_at, updated_at"
 const PITCHES = "sales_pitches" as never
 const TEMPLATES = "sales_templates" as never
 const TEMPLATE_KEY = "redesign_pitch"
@@ -227,45 +231,58 @@ export function useSaveEmailTemplate() {
   })
 }
 
-export type ResearchError =
+export type MikelError =
   | "no_website"
+  | "no_repo"
   | "rate_limited"
   | "not_configured"
   | "upstream"
 
-/** Asked this recently and no research back yet: Mikel is on it. */
-const RESEARCH_WORKING_MS = 20 * 60 * 1000
+/** Asked this recently and no answer back yet: Mikel is on it. */
+const WORKING_MS = 20 * 60 * 1000
+const fresh = (iso: string | null) =>
+  iso !== null && Date.now() - new Date(iso).getTime() < WORKING_MS
 export const researchPending = (pitch: Pitch) =>
-  pitch.research_requested_at !== null &&
-  Date.now() - new Date(pitch.research_requested_at).getTime() <
-    RESEARCH_WORKING_MS
+  fresh(pitch.research_requested_at)
+export const deployPending = (pitch: Pitch) => fresh(pitch.deploy_requested_at)
 
 /**
- * "Minta Mikel riset": the server asks Mikel (Hermes) to research the
- * pitch; his brief comes back into `research` through /api/mcp, and the
- * list's realtime refresh shows it. Rejects with a ResearchError as the
- * message.
+ * Asks Mikel (Hermes) through the server to research the pitch (research
+ * + email) or to deploy its GitHub repo onto preview.kretyastudio.com.
+ * His answer comes back through /api/mcp and the list's realtime refresh.
+ * Rejects with a MikelError as the message.
  */
-export function useResearchPitch() {
+function useAskMikel(kind: "research" | "deploy") {
   const queryClient = useQueryClient()
+  const key = `${kind}_requested_at` as const
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await fetch(`/api/sales/pitches/${id}/research`, {
+      const res = await fetch(`/api/sales/pitches/${id}/${kind}`, {
         method: "POST",
       }).catch(() => null)
-      const body = (await res?.json().catch(() => null)) as {
-        research_requested_at?: string
-        error?: ResearchError
-      } | null
-      if (!res?.ok || !body?.research_requested_at)
-        throw new Error(body?.error ?? "upstream")
-      return { id, research_requested_at: body.research_requested_at }
+      const body = (await res?.json().catch(() => null)) as
+        | ({ error?: MikelError } & Partial<Record<typeof key, string>>)
+        | null
+      const stamp = body?.[key]
+      if (!res?.ok || !stamp) throw new Error(body?.error ?? "upstream")
+      return { id, stamp }
     },
-    onSuccess: ({ id, research_requested_at }) =>
+    onSuccess: ({ id, stamp }) =>
       queryClient.setQueryData<Pitch[]>(pitchKeys.list, (prev) =>
         (prev ?? []).map((p) =>
-          p.id === id ? { ...p, research_requested_at } : p,
+          p.id === id
+            ? {
+                ...p,
+                [key]: stamp,
+                ...(kind === "deploy" ? { deploy_error: null } : {}),
+              }
+            : p,
         ),
       ),
   })
 }
+
+/** "Minta Mikel riset". */
+export const useResearchPitch = () => useAskMikel("research")
+/** "Deploy": the GitHub repo onto preview.kretyastudio.com/<slug>/. */
+export const useDeployPitch = () => useAskMikel("deploy")

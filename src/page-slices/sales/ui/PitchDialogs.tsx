@@ -27,6 +27,7 @@ import {
   SLUG_PATTERN,
   fillTemplate,
   slugify,
+  useDeployPitch,
   useEmailTemplate,
   useSaveEmailTemplate,
   type Pitch,
@@ -350,6 +351,7 @@ function EditPitchForm({
   const t = useT("sales")
   const tc = useT("common")
   const sent = pitch.stage === "sent" || pitch.stage === "replied"
+  const deploy = useDeployPitch()
   const [form, setForm] = useState({
     company: pitch.company,
     website_url: pitch.website_url ?? "",
@@ -395,6 +397,15 @@ function EditPitchForm({
       {
         onSuccess: () => {
           toast.success(t("pitchSaved"))
+          // A new GitHub link goes onto the hosting at once.
+          if (
+            repo &&
+            repo !== pitch.repo_url &&
+            (hosting || null) === pitch.preview_url
+          )
+            deploy.mutate(pitch.id, {
+              onSuccess: () => toast.success(t("deployAsked")),
+            })
           onDone()
         },
         onError: (err) =>
