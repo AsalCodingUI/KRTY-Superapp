@@ -134,6 +134,30 @@ export function useLeadWriter() {
       ),
     remove: (id: string) =>
       run(supabase().from("lead_sources").delete().eq("id", id)),
+    /** The panel's order: `ids` top to bottom (shown at once). */
+    reorder: async (ids: string[]) => {
+      queryClient.setQueryData<LeadSite[]>(LEAD_SITES_KEY, (prev) =>
+        prev
+          ? ids
+              .map((id, i) => {
+                const site = prev.find((s) => s.id === id)
+                return site && { ...site, position: i + 1 }
+              })
+              .filter((s): s is LeadSite => Boolean(s))
+          : prev,
+      )
+      const results = await Promise.all(
+        ids.map((id, i) =>
+          supabase()
+            .from("lead_sources")
+            .update({ position: i + 1 })
+            .eq("id", id),
+        ),
+      )
+      await refresh()
+      const failed = results.find((r) => r.error)
+      if (failed) throw failed.error
+    },
   }
 }
 

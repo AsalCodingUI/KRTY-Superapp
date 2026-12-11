@@ -2,7 +2,7 @@
 
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
-import { GroupedList, ListRow } from "@/components/grouped-list"
+import { GroupedList, listRowClassName } from "@/components/grouped-list"
 import { PageHeader } from "@/components/page-header"
 import { ProjectAvatar } from "@/components/project-avatar"
 import { Badge } from "@/components/ui/badge"
@@ -32,8 +32,27 @@ import {
   RiDeleteBinLine,
   RiFileCopyLine,
   RiInboxLine,
+  RiDraggable,
   RiPencilLine,
 } from "@/shared/ui/lucide-icons"
+import {
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core"
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable"
+import { CSS } from "@dnd-kit/utilities"
 import { PrefetchLink } from "@/components/prefetch-link"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
@@ -77,6 +96,26 @@ export function LeadsPage() {
   // The built-in defaults (no table yet) can't be changed.
   const builtIn = sites.some((s) => s.builtIn)
   const canEdit = (site: LeadSite) => !readOnly && !site.builtIn
+  // The panel's order, by dragging a row's handle (the whole studio's).
+  const canReorder = !readOnly && !builtIn && sites.length > 1
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 150, tolerance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  )
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return
+    const from = sites.findIndex((s) => s.id === active.id)
+    const to = sites.findIndex((s) => s.id === over.id)
+    if (from < 0 || to < 0) return
+    writer
+      .reorder(arrayMove(sites, from, to).map((s) => s.id))
+      .catch(() => toast.error(t("saveFailed")))
+  }
 
   const act = async (op: Promise<unknown>) => {
     try {
@@ -123,71 +162,86 @@ export function LeadsPage() {
               {desktop && <p>{t("alwaysOnHint")}</p>}
             </div>
           )}
-          <GroupedList className="text-sm">
-            {sites.map((site) => (
-              <ListRow
-                key={site.id}
-                className="group/site flex min-h-14 items-center gap-3 py-2"
-              >
-                <ProjectAvatar
-                  id={site.id}
-                  name={site.name}
-                  className="size-6"
-                />
-                <PrefetchLink
-                  href={leadHref(site.id)}
-                  className="flex min-w-0 flex-1 flex-col"
-                >
-                  <span className="truncate">{site.name}</span>
-                  <span className="text-muted-foreground text-meta flex min-w-0 items-center gap-1.5">
-                    <span className="truncate">{hostOf(site.url)}</span>
-                    {/* Another account on a site already listed: its own
-                        sign-in in the Mac app (macOS 14+). */}
-                    {site.separate && (
-                      <Badge variant="secondary" title={t("separateHint")}>
-                        {t("separate")}
-                      </Badge>
-                    )}
-                  </span>
-                </PrefetchLink>
-                {desktop && (
-                  <label className="text-muted-foreground text-meta flex shrink-0 cursor-pointer items-center gap-2.5">
-                    <span>{t("alwaysOn")}</span>
-                    <Switch
-                      aria-label={t("alwaysOnFor", { name: site.name })}
-                      checked={isPinned(site, choices)}
-                      onCheckedChange={(on) => setPinned(site.id, on)}
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragEnd={onDragEnd}
+          >
+            <SortableContext
+              items={sites.map((s) => s.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              <GroupedList className="text-sm">
+                {sites.map((site) => (
+                  <SortableSite
+                    key={site.id}
+                    id={site.id}
+                    canMove={canReorder}
+                    dragLabel={t("dragHandle")}
+                  >
+                    <ProjectAvatar
+                      id={site.id}
+                      name={site.name}
+                      className="size-6"
                     />
-                  </label>
-                )}
-                <div className="flex shrink-0 items-center gap-0.5">
-                  {canEdit(site) && (
-                    <>
-                      <RowAction
-                        label={t("rename")}
-                        onClick={() => setEditing({ site })}
-                      >
-                        <RiPencilLine />
-                      </RowAction>
-                      <RowAction
-                        label={t("duplicate")}
-                        onClick={() => setEditing({ site: null, copyOf: site })}
-                      >
-                        <RiFileCopyLine />
-                      </RowAction>
-                      <RowAction
-                        label={t("remove")}
-                        destructive
-                        onClick={() => setRemoving(site)}
-                      >
-                        <RiDeleteBinLine />
-                      </RowAction>
-                    </>
-                  )}
-                </div>
-              </ListRow>
-            ))}
-          </GroupedList>
+                    <PrefetchLink
+                      href={leadHref(site.id)}
+                      className="flex min-w-0 flex-1 flex-col"
+                    >
+                      <span className="truncate">{site.name}</span>
+                      <span className="text-muted-foreground text-meta flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{hostOf(site.url)}</span>
+                        {/* Another account on a site already listed: its own
+                        sign-in in the Mac app (macOS 14+). */}
+                        {site.separate && (
+                          <Badge variant="secondary" title={t("separateHint")}>
+                            {t("separate")}
+                          </Badge>
+                        )}
+                      </span>
+                    </PrefetchLink>
+                    {desktop && (
+                      <label className="text-muted-foreground text-meta flex shrink-0 cursor-pointer items-center gap-2.5">
+                        <span>{t("alwaysOn")}</span>
+                        <Switch
+                          aria-label={t("alwaysOnFor", { name: site.name })}
+                          checked={isPinned(site, choices)}
+                          onCheckedChange={(on) => setPinned(site.id, on)}
+                        />
+                      </label>
+                    )}
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      {canEdit(site) && (
+                        <>
+                          <RowAction
+                            label={t("rename")}
+                            onClick={() => setEditing({ site })}
+                          >
+                            <RiPencilLine />
+                          </RowAction>
+                          <RowAction
+                            label={t("duplicate")}
+                            onClick={() =>
+                              setEditing({ site: null, copyOf: site })
+                            }
+                          >
+                            <RiFileCopyLine />
+                          </RowAction>
+                          <RowAction
+                            label={t("remove")}
+                            destructive
+                            onClick={() => setRemoving(site)}
+                          >
+                            <RiDeleteBinLine />
+                          </RowAction>
+                        </>
+                      )}
+                    </div>
+                  </SortableSite>
+                ))}
+              </GroupedList>
+            </SortableContext>
+          </DndContext>
         </>
       )}
 
@@ -379,5 +433,55 @@ function SiteForm({
         </Button>
       </DialogFooter>
     </>
+  )
+}
+
+/** A site's row; with a handle on the left to drag it up or down. */
+function SortableSite({
+  id,
+  canMove,
+  dragLabel,
+  children,
+}: {
+  id: string
+  canMove: boolean
+  dragLabel: string
+  children: React.ReactNode
+}) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled: !canMove })
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      data-slot="list-row"
+      className={cn(
+        listRowClassName,
+        "group/site min-h-14",
+        isDragging && "bg-card shadow-sheet rounded-row z-10",
+      )}
+    >
+      {canMove && (
+        <button
+          type="button"
+          ref={setActivatorNodeRef}
+          {...attributes}
+          {...listeners}
+          aria-label={dragLabel}
+          title={dragLabel}
+          className="text-muted-foreground hover:text-foreground -mr-1 -ml-1 flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center opacity-0 group-hover/site:opacity-100 focus-visible:opacity-100 active:cursor-grabbing pointer-coarse:opacity-100"
+        >
+          <RiDraggable className="size-4" />
+        </button>
+      )}
+      {children}
+    </div>
   )
 }
