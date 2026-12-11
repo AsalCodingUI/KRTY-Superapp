@@ -22,6 +22,14 @@ Ada tiga bagian:
 Aturan utama: **jangan pernah mengirim apa pun yang belum disetujui
 manusia.** Kirim hanya job berstatus `approved`.
 
+**Kirim dan cari dari app.** Di Sales → Jobs, "Setujui & kirim" (setelah
+orangnya mengonfirmasi "Ya, kirim") memanggil route webhook Hermes
+`job-send` (profil `mikel`) dengan satu `job_id`: kirim job itu saja,
+langsung, lalu selalu akhiri dengan `sales_update_job` sent atau failed.
+Tombol "Cari job" memanggil route `job-search` dengan `search_id`: cari
+job baru seperti biasa, lalu selalu tutup dengan `sales_job_search_done
+{ search_id, found, note }`, juga kalau tidak ada yang baru.
+
 ## Koneksi MCP
 
 | | |

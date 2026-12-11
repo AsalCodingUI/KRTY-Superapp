@@ -119,6 +119,8 @@ export type Job = {
   found_by: string
   approved_at: string | null
   sent_at: string | null
+  /** Mikel was asked to send it now (cleared when it's sent or fails). */
+  send_requested_at: string | null
   deal_id: string | null
   created_at: string
 }
@@ -128,11 +130,12 @@ export type JobPatch = Partial<Pick<Job, "status" | "draft">>
 const DEAL_COLUMNS =
   "id, title, company, contact_name, source, stage, value, currency, url, notes, next_step_at, updated_at"
 const JOB_COLUMNS =
-  "id, source, kind, url, title, client_name, budget, posted_at, summary, original_text, fit, draft, status, status_note, found_by, approved_at, sent_at, deal_id, created_at"
+  "id, source, kind, url, title, client_name, budget, posted_at, summary, original_text, fit, draft, status, status_note, found_by, approved_at, sent_at, send_requested_at, deal_id, created_at"
 
 export const salesKeys = {
   deals: ["sales", "deals"] as const,
   jobs: ["sales", "jobs"] as const,
+  search: ["sales", "job-search"] as const,
 }
 
 const DEALS = "sales_deals" as never
@@ -272,5 +275,101 @@ export function useJobWriter(onError: () => void) {
       onError()
       queryClient.invalidateQueries({ queryKey: salesKeys.jobs })
     },
+  })
+}
+
+/** Asked this recently and not sent yet: Mikel is sending it. */
+const SEND_WORKING_MS = 20 * 60 * 1000
+export const sendPending = (job: Job) =>
+  job.status === "approved" &&
+  job.send_requested_at !== null &&
+  Date.now() - new Date(job.send_requested_at).getTime() < SEND_WORKING_MS
+
+export type MikelAskError =
+  | "not_approved"
+  | "rate_limited"
+  | "not_configured"
+  | "upstream"
+
+async function askMikel<T>(path: string): Promise<T> {
+  const res = await fetch(path, { method: "POST" }).catch(() => null)
+  const body = (await res?.json().catch(() => null)) as
+    | (T & { error?: MikelAskError })
+    | null
+  if (!res?.ok || !body || body.error)
+    throw new Error(body?.error ?? "upstream")
+  return body
+}
+
+/** "Kirim": Mikel sends this approved job's draft now (job-send). */
+export function useSendJob() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { send_requested_at } = await askMikel<{
+        send_requested_at: string
+      }>(`/api/sales/jobs/${id}/send`)
+      return { id, send_requested_at }
+    },
+    onSuccess: ({ id, send_requested_at }) =>
+      queryClient.setQueryData<Job[]>(salesKeys.jobs, (prev) =>
+        (prev ?? []).map((j) =>
+          j.id === id ? { ...j, send_requested_at } : j,
+        ),
+      ),
+  })
+}
+
+export type JobSearch = {
+  id: string
+  requested_at: string
+  finished_at: string | null
+  found: number | null
+  note: string | null
+}
+
+/** A search still unfinished after this long counts as over. */
+const SEARCH_WORKING_MS = 30 * 60 * 1000
+export const searchRunning = (search: JobSearch | null | undefined) =>
+  Boolean(
+    search &&
+    !search.finished_at &&
+    Date.now() - new Date(search.requested_at).getTime() < SEARCH_WORKING_MS,
+  )
+
+/** The studio's latest "Cari job" (who asked aside), live. */
+export function useJobSearch() {
+  const supabase = useSupabase()
+  useRealtimeRefresh("sales-job-searches", [
+    { table: "sales_job_searches", keys: () => [salesKeys.search] },
+  ])
+  return useQuery({
+    queryKey: salesKeys.search,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("sales_job_searches" as never)
+        .select("id, requested_at, finished_at, found, note")
+        .order("requested_at", { ascending: false })
+        .limit(1)
+        .maybeSingle()
+      if (error) throw error
+      return (data ?? null) as unknown as JobSearch | null
+    },
+  })
+}
+
+/** "Cari job": Mikel looks for new jobs on Dribbble and Behance. */
+export function useStartJobSearch() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      askMikel<{ id: string; requested_at: string }>("/api/sales/jobs/search"),
+    onSuccess: ({ id, requested_at }) =>
+      queryClient.setQueryData<JobSearch | null>(salesKeys.search, (prev) =>
+        prev?.id === id
+          ? prev
+          : { id, requested_at, finished_at: null, found: null, note: null },
+      ),
   })
 }

@@ -17,6 +17,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme="dark"
       className="toaster group"
+      // Above the action bar at the foot of a detail pane (Jobs, Outreach:
+      // "Setujui & kirim" sits bottom right), not over its buttons; on
+      // phones above the tab bar.
+      offset={{ bottom: 84, right: 24 }}
+      mobileOffset={{ bottom: 88 }}
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

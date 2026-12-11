@@ -1,5 +1,6 @@
 "use client"
 
+import { ConfirmDialog } from "@/components/confirm-dialog"
 import { EmptyState } from "@/components/empty-state"
 import { SegmentedControl } from "@/components/segmented-control"
 import {
@@ -36,9 +37,11 @@ import {
   Check,
   Clock,
   Copy,
+  RotateCw,
   Sparkles,
   TriangleAlert,
 } from "@/components/icons"
+import type { MessageKey } from "@/shared/i18n/messages"
 import { format, formatDistanceToNowStrict } from "date-fns"
 import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
@@ -48,8 +51,14 @@ import {
   FIT_LABEL,
   KIND_LABEL,
   SOURCE_BADGE,
+  searchRunning,
+  sendPending,
+  useJobSearch,
   useJobWriter,
   useJobs,
+  useSendJob,
+  useStartJobSearch,
+  type MikelAskError,
   type Job,
   type JobFit,
   type JobStatus,
@@ -124,7 +133,11 @@ export function JobsPage() {
     <SplitPane>
       <SplitPaneList className="lg:w-96">
         <SplitPaneHead>
-          <SplitPaneTitle title={t("jobsTitle")} count={jobs.length} />
+          <SplitPaneTitle
+            title={t("jobsTitle")}
+            count={jobs.length}
+            actions={<SearchButton />}
+          />
           <SegmentedControl<Tab>
             value={tab}
             onChange={setTab}
@@ -193,10 +206,15 @@ export function JobsPage() {
           <JobDetail
             key={selected.id}
             job={selected}
-            onPatch={(patch, done) =>
+            onPatch={(patch, done, after) =>
               writer.mutate(
                 { id: selected.id, patch },
-                { onSuccess: () => done && toast.success(done) },
+                {
+                  onSuccess: () => {
+                    if (done) toast.success(done)
+                    after?.()
+                  },
+                },
               )
             }
           />
@@ -279,10 +297,11 @@ function JobDetail({
   onPatch,
 }: {
   job: Job
-  /** `done`: the toast once it's saved. */
+  /** `done`: the toast once it's saved; `after`: then this. */
   onPatch: (
     patch: { status?: JobStatus; draft?: string },
     done?: string,
+    after?: () => void,
   ) => void
 }) {
   const t = useT("sales")
@@ -298,9 +317,26 @@ function JobDetail({
       : ""
 
   const saveDraft = () => dirty && onPatch({ draft })
+  // Sending can't be taken back: a confirm first, then Mikel sends it now.
+  const [confirming, setConfirming] = useState(false)
+  const send = useSendJob()
+  const sending = send.isPending || sendPending(job)
+  const askSend = () =>
+    send.mutate(job.id, {
+      onSuccess: () => toast.success(t("sendAsked")),
+      onError: (error) =>
+        toast.error(
+          t(SEND_ERROR[error.message as MikelAskError] ?? "researchFailed"),
+        ),
+    })
   const approve = () => {
     if (!draft.trim()) return void toast.error(t("emptyDraft"))
-    onPatch({ draft, status: "approved" }, t("approved"))
+    setConfirming(true)
+  }
+  const confirmSend = () => {
+    setConfirming(false)
+    if (job.status === "approved") return askSend()
+    onPatch({ draft, status: "approved" }, undefined, askSend)
   }
 
   const facts = [
@@ -431,13 +467,19 @@ function JobDetail({
               </Button>
             </>
           )}
-          {job.status === "approved" && (
-            <Button
-              variant="outline"
-              onClick={() => onPatch({ status: "new" }, t("cancelled"))}
-            >
-              {t("cancelApproval")}
-            </Button>
+          {job.status === "approved" && !sending && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => onPatch({ status: "new" }, t("cancelled"))}
+              >
+                {t("cancelApproval")}
+              </Button>
+              <Button onClick={() => setConfirming(true)}>
+                <Check data-icon="inline-start" />
+                {t("sendNow")}
+              </Button>
+            </>
           )}
           {job.status === "skipped" && (
             <Button
@@ -458,7 +500,82 @@ function JobDetail({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t("sendConfirmTitle", {
+          name: job.client_name || job.title,
+        })}
+        description={t("sendConfirmDesc", { site: SITE[job.source] })}
+        confirmText={t("sendConfirm")}
+        cancelText={t("sendCheckAgain")}
+        onConfirm={confirmSend}
+      />
     </>
+  )
+}
+
+const SEND_ERROR: Record<MikelAskError, MessageKey<"sales">> = {
+  not_approved: "researchFailed",
+  rate_limited: "researchRateLimited",
+  not_configured: "researchNotConfigured",
+  upstream: "researchFailed",
+}
+
+/**
+ * "Cari job": Mikel looks for new jobs on Dribbble and Behance now; they
+ * come into the list by themselves. Spins while his search runs (anyone's),
+ * and says what he found when it ends.
+ */
+function SearchButton() {
+  const t = useT("sales")
+  const { data: search } = useJobSearch()
+  const start = useStartJobSearch()
+  const running = start.isPending || searchRunning(search)
+  // Done while the page is open: what came of it.
+  const [watching, setWatching] = useState<string | null>(null)
+  useEffect(() => {
+    if (search && !search.finished_at) setWatching(search.id)
+    else if (search?.finished_at && watching === search.id) {
+      setWatching(null)
+      toast.success(
+        search.found
+          ? t("jobSearchDone", { count: search.found })
+          : t("jobSearchDoneNone"),
+      )
+    }
+  }, [search, watching, t])
+  const label = running ? t("jobSearching") : t("jobSearch")
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            disabled={running}
+            className="text-muted-foreground hover:text-foreground"
+            onClick={() =>
+              start.mutate(undefined, {
+                onSuccess: () => toast.success(t("jobSearchAsked")),
+                onError: (error) =>
+                  toast.error(
+                    t(
+                      SEND_ERROR[error.message as MikelAskError] ??
+                        "researchFailed",
+                    ),
+                  ),
+              })
+            }
+          />
+        }
+      >
+        {running ? <Spinner /> : <RotateCw />}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -470,6 +587,13 @@ function StatusNote({
   when: (iso: string | null) => string
 }) {
   const t = useT("sales")
+  if (sendPending(job))
+    return (
+      <span className="text-muted-foreground text-meta flex items-center gap-1.5">
+        <Spinner className="size-3.5 shrink-0" />
+        {t("sendingNote")}
+      </span>
+    )
   if (job.status === "approved")
     return (
       <span className="text-muted-foreground text-meta flex items-center gap-1.5">

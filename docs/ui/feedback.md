@@ -34,6 +34,8 @@ dots and counts, the notification sound. Live examples: **/ui** → Feedback.
 **Toasts**
 
 - One `Toaster` (root layout, `bottom-right`, `closeButton`), always dark.
+  Raised 84px from the bottom (phones 88px), so it sits above a detail
+  pane's action bar instead of covering its buttons.
   Import `toast` from `sonner`; never another toast library.
 - Copy from i18n (`t(...)`), never a literal string. Indonesian casual,
   short, no "Berhasil":

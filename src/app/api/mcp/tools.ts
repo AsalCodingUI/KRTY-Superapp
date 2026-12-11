@@ -784,6 +784,42 @@ function SALES_TOOLS(): Tool[] {
       },
     },
     {
+      name: "sales_job_search_done",
+      description:
+        'End a job search the app asked for ("Cari job" in Sales → Jobs; its search_id comes with the request): after adding what you found with sales_add_jobs, report how many new jobs (found) and a short note in Indonesian (what you checked, anything that blocked you). The app stops showing "Mikel sedang mencari".',
+      write: true,
+      inputSchema: {
+        type: "object",
+        properties: {
+          search_id: { type: "string" },
+          found: { type: "number", description: "New jobs added" },
+          note: { type: "string" },
+        },
+        required: ["search_id"],
+      },
+      run: async (a, { db }) => {
+        const id = need(str(a.search_id), "search_id")
+        const found =
+          typeof a.found === "number" && Number.isFinite(a.found)
+            ? Math.max(0, Math.round(a.found))
+            : null
+        const search = await rows(
+          db
+            .from("sales_job_searches")
+            .update({
+              finished_at: new Date().toISOString(),
+              found,
+              note: clip(a.note, 1000) ?? null,
+            })
+            .eq("id", id)
+            .select("id, requested_at, finished_at, found")
+            .maybeSingle(),
+        )
+        if (!search) throw new ToolError("Search not found")
+        return search
+      },
+    },
+    {
       name: "sales_list_deals",
       description:
         "The sales pipeline: deals with stage (prospect, contacted, replied, won, lost; set replied when the client answers), value, source and next follow-up date. Filter by stage.",
