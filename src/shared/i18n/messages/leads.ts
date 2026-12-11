@@ -3,6 +3,9 @@ const id = {
   sites: "Situs",
   manage: "Kelola situs",
   addSite: "Tambah situs",
+  duplicate: "Duplikat situs",
+  duplicateDesc:
+    "Salinannya punya login sendiri di app Mac, jadi bisa dipakai untuk akun lain (misalnya Behance kedua). Perlu macOS 14 ke atas.",
   addStudio: "Tambah untuk studio",
   name: "Nama",
   namePlaceholder: "mis. LinkedIn",
@@ -60,6 +63,9 @@ const en: Record<keyof typeof id, string> = {
   sites: "Sites",
   manage: "Manage sites",
   addSite: "Add site",
+  duplicate: "Duplicate site",
+  duplicateDesc:
+    "The copy has its own sign-in in the Mac app, for another account (a second Behance, say). Needs macOS 14 or later.",
   addStudio: "Add for the studio",
   name: "Name",
   namePlaceholder: "e.g. LinkedIn",

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -29,6 +30,7 @@ import { useT } from "@/shared/i18n/client"
 import {
   RiAddLine,
   RiDeleteBinLine,
+  RiFileCopyLine,
   RiInboxLine,
   RiPencilLine,
 } from "@/shared/ui/lucide-icons"
@@ -48,7 +50,9 @@ import {
 } from "../model/data"
 import { leadHref } from "./lead-tree"
 
-type Editing = { site: LeadSite | null } | null
+/** Editing a site, adding one, or adding a copy of one (another account
+ *  on it: the copy gets its own sign-in, see LeadSite.separate). */
+type Editing = { site: LeadSite | null; copyOf?: LeadSite } | null
 
 /**
  * Leads → Kelola situs: the studio's one list of sites (every PM and
@@ -166,6 +170,12 @@ export function LeadsPage() {
                         <RiPencilLine />
                       </RowAction>
                       <RowAction
+                        label={t("duplicate")}
+                        onClick={() => setEditing({ site: null, copyOf: site })}
+                      >
+                        <RiFileCopyLine />
+                      </RowAction>
+                      <RowAction
                         label={t("remove")}
                         destructive
                         onClick={() => setRemoving(site)}
@@ -268,8 +278,9 @@ function SiteDialog({
       <DialogContent>
         {editing && (
           <SiteForm
-            key={editing.site?.id ?? "new"}
+            key={editing.site?.id ?? editing.copyOf?.id ?? "new"}
             site={editing.site}
+            copyOf={editing.copyOf}
             onClose={onClose}
             onSave={onSave}
           />
@@ -281,17 +292,21 @@ function SiteDialog({
 
 function SiteForm({
   site,
+  copyOf,
   onClose,
   onSave,
 }: {
   site: LeadSite | null
+  copyOf?: LeadSite
   onClose: () => void
   onSave: (value: { name: string; url: string }) => Promise<void>
 }) {
   const t = useT("leads")
   const tc = useT("common")
-  const [name, setName] = useState(site?.name ?? "")
-  const [url, setUrl] = useState(site?.url ?? "")
+  const [name, setName] = useState(
+    site?.name ?? (copyOf ? `${copyOf.name} 2` : ""),
+  )
+  const [url, setUrl] = useState(site?.url ?? copyOf?.url ?? "")
   const [saving, setSaving] = useState(false)
   const [urlError, setUrlError] = useState(false)
 
@@ -313,7 +328,10 @@ function SiteForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{site ? t("rename") : t("addSite")}</DialogTitle>
+        <DialogTitle>
+          {site ? t("rename") : copyOf ? t("duplicate") : t("addSite")}
+        </DialogTitle>
+        {copyOf && <DialogDescription>{t("duplicateDesc")}</DialogDescription>}
       </DialogHeader>
       <form
         id="lead-site-form"
