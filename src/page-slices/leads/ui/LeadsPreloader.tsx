@@ -11,7 +11,7 @@ import { isPinned, useLeadSites, usePinnedChoices } from "../model/data"
 const OWNER_KEY = "krty-leads-owner"
 
 /**
- * Kretya Flow, for PMs and stakeholders: hands the app the studio's sites
+ * Kretya Flow, for PMs and stakeholders: hands the app the person's sites
  * and which stay loaded ("Selalu aktif", per device). The app loads those
  * in the background, one at a time, so their notifications and unread
  * counts come in without opening each first, and loads them again when

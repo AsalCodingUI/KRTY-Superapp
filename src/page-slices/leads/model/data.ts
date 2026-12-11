@@ -4,8 +4,8 @@ import { createClient } from "@/shared/api/supabase/client"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useCallback, useSyncExternalStore } from "react"
 
-/** A row of lead_sources (migrations/lead_sources.sql): one shared list,
- *  the same for every PM and stakeholder. */
+/** A row of lead_sources (migrations/lead_sources.sql,
+ *  lead_sources_per_person.sql): each person's own list of sites. */
 export type LeadSite = {
   id: string
   name: string
@@ -51,6 +51,21 @@ async function fetchSites(): Promise<LeadSite[]> {
     .order("created_at")
   if (missingTable(error)) return BUILT_IN
   if (error) throw error
+  // Someone new to Leads: their list starts with the default sites.
+  if (!data?.length) {
+    const { data: seeded, error: seedError } = await supabase()
+      .from("lead_sources")
+      .insert(
+        BUILT_IN.map(({ name, url, position }) => ({ name, url, position })),
+      )
+      .select("id, name, url, position, created_at")
+    if (seedError) throw seedError
+    return withProfiles(
+      ((seeded ?? []) as (LeadSite & { created_at: string })[]).sort(
+        (a, b) => a.position - b.position,
+      ),
+    )
+  }
   return withProfiles((data ?? []) as (LeadSite & { created_at: string })[])
 }
 
@@ -74,7 +89,7 @@ function withProfiles(
   }))
 }
 
-/** The studio's sites (the Leads panel and Kelola situs). */
+/** The signed-in person's sites (the Leads panel and Kelola situs). */
 export function useLeadSites(enabled = true) {
   return useQuery({
     queryKey: LEAD_SITES_KEY,

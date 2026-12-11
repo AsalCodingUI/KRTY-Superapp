@@ -74,8 +74,8 @@ import { leadHref } from "./lead-tree"
 type Editing = { site: LeadSite | null; copyOf?: LeadSite } | null
 
 /**
- * Leads → Kelola situs: the studio's one list of sites (every PM and
- * stakeholder sees the same), in the panel's order: add, edit, remove.
+ * Leads → Kelola situs: the signed-in person's own list of sites (each PM
+ * and stakeholder has theirs), in the panel's order: add, edit, remove.
  */
 export function LeadsPage() {
   const t = useT("leads")
@@ -96,7 +96,7 @@ export function LeadsPage() {
   // The built-in defaults (no table yet) can't be changed.
   const builtIn = sites.some((s) => s.builtIn)
   const canEdit = (site: LeadSite) => !readOnly && !site.builtIn
-  // The panel's order, by dragging a row's handle (the whole studio's).
+  // The panel's order, by dragging a row's handle (this person's own).
   const canReorder = !readOnly && !builtIn && sites.length > 1
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
