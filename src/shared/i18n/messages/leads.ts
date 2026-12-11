@@ -47,6 +47,9 @@ const id = {
   saveFailed: "Gagal menyimpan",
   notFound: "Situs ini tidak ada (lagi)",
   alwaysOn: "Selalu aktif",
+  separate: "Profil terpisah",
+  separateHint:
+    "Situs ini sudah ada di daftar: yang ini punya login sendiri di app Mac (macOS 14 ke atas).",
   alwaysOnHint:
     "Situs yang selalu aktif tetap dimuat di Kretya Flow, jadi notifikasi dan jumlah belum dibaca selalu masuk. Yang lain dimuat saat dibuka dan ditutup setelah 10 menit tidak dilihat, biar hemat memori. Pilihan ini cuma untuk Mac ini.",
   alwaysOnFor: "Selalu aktif: {name}",
@@ -101,6 +104,9 @@ const en: Record<keyof typeof id, string> = {
   saveFailed: "Couldn't save",
   notFound: "This site doesn't exist (any more)",
   alwaysOn: "Always on",
+  separate: "Separate profile",
+  separateHint:
+    "This site is already in the list: this one has its own sign-in in the Mac app (macOS 14 and later).",
   alwaysOnHint:
     "Always-on sites stay loaded in Kretya Flow, so their notifications and unread counts always come in. The others load when opened and close after 10 minutes unseen, to save memory. This choice is for this Mac only.",
   alwaysOnFor: "Always on: {name}",

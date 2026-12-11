@@ -124,6 +124,36 @@ fn label(id: &str) -> String {
     format!("{PREFIX}{safe}")
 }
 
+/// The data store a site gets: its own (its id, a UUID, as the store's
+/// identifier) when `separate`, else the shared default.
+fn store_of(id: &str, separate: bool) -> Option<[u8; 16]> {
+    if !separate {
+        return None;
+    }
+    let hex: String = id.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.len() != 32 {
+        return None;
+    }
+    let mut bytes = [0u8; 16];
+    for (i, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok()?;
+    }
+    Some(bytes)
+}
+
+/// Notes which store `label_` uses; true when that changed for a site
+/// already known (its view, made on the other store, has to go).
+fn set_store(label_: &str, store: Option<[u8; 16]>) -> bool {
+    let Ok(mut sites) = SITES.lock() else { return false };
+    match sites.get_mut(label_) {
+        Some(site) if site.store != store => {
+            site.store = store;
+            true
+        }
+        _ => false,
+    }
+}
+
 /// The app's own page, the whole window. With child web views enabled
 /// (Tauri's "unstable" multi-webview) the page's web view no longer follows
 /// the window by itself, and sizing it by hand (set_size) left WebKit
@@ -214,6 +244,10 @@ struct Site {
     /// closed (not loaded again, even kept loaded) until it's opened.
     asleep: bool,
     seen: std::time::Instant,
+    /// Its own WebKit data store (cookies, storage), for a second account
+    /// on a site already in the list (two Behance): `None` shares the
+    /// default store with every other site. macOS 14+; older ones share.
+    store: Option<[u8; 16]>,
 }
 
 static SITES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, Site>>> =
@@ -246,6 +280,7 @@ fn remember(label_: &str, url: &str, name: Option<String>) -> bool {
                     listed: false,
                     asleep: false,
                     seen: std::time::Instant::now(),
+                    store: None,
                 },
             );
             false
@@ -583,6 +618,7 @@ pub fn lead_show(
     round_left: Option<bool>,
     name: Option<String>,
     focus: Option<bool>,
+    separate: Option<bool>,
 ) -> Result<(), String> {
     let target = label(&id);
     // Asleep: only opening it (it takes the focus) wakes it; a placement
@@ -595,6 +631,9 @@ pub fn lead_show(
         *shown = Some(target.clone());
     }
     let moved = remember(&target, &url, name);
+    if set_store(&target, store_of(&id, separate.unwrap_or(false))) {
+        close_view(&app, &target);
+    }
     set_asleep(&app, &target, false);
     mark_seen(&target);
     keep_recent(&app, &target);
@@ -632,9 +671,18 @@ pub fn lead_show(
 /// its notifications, unread count and sign-in are live without opening
 /// it first. Nothing when it's loaded already.
 #[tauri::command]
-pub fn lead_preload(app: AppHandle, id: String, url: String, name: Option<String>) -> Result<(), String> {
+pub fn lead_preload(
+    app: AppHandle,
+    id: String,
+    url: String,
+    name: Option<String>,
+    separate: Option<bool>,
+) -> Result<(), String> {
     let target = label(&id);
     remember(&target, &url, name);
+    if set_store(&target, store_of(&id, separate.unwrap_or(false))) {
+        close_view(&app, &target);
+    }
     preload(&app, &target, &url)
 }
 
@@ -669,6 +717,9 @@ pub struct ListedSite {
     url: String,
     name: String,
     pinned: bool,
+    /// A second account on a site in the list: its own cookies (`Site::store`).
+    #[serde(default)]
+    separate: bool,
 }
 
 /// The studio's sites and which stay loaded ("Selalu aktif", the person's
@@ -681,6 +732,9 @@ pub fn lead_sync(app: AppHandle, sites: Vec<ListedSite>) {
     let wanted: std::collections::HashSet<String> = sites.iter().map(|s| label(&s.id)).collect();
     let mut gone = Vec::new();
     let mut moved = Vec::new();
+    // Views made on the other store than they now use: closed, then loaded
+    // again (kept loaded) or when opened.
+    let mut restore = Vec::new();
     if let Ok(mut known) = SITES.lock() {
         known.retain(|l, site| {
             let keep = !site.listed || wanted.contains(l);
@@ -698,12 +752,18 @@ pub fn lead_sync(app: AppHandle, sites: Vec<ListedSite>) {
                 listed: true,
                 asleep: false,
                 seen: std::time::Instant::now(),
+                store: None,
             });
             if site.home != listed.url {
                 site.home = listed.url.clone();
                 moved.push((target.clone(), listed.url.clone()));
             }
             site.name = Some(listed.name.clone());
+            let store = store_of(&listed.id, listed.separate);
+            if site.store != store {
+                site.store = store;
+                restore.push(target.clone());
+            }
             if site.pinned && !listed.pinned {
                 // Off now: it closes after IDLE unseen, from now.
                 site.seen = std::time::Instant::now();
@@ -712,7 +772,7 @@ pub fn lead_sync(app: AppHandle, sites: Vec<ListedSite>) {
             site.listed = true;
         }
     }
-    for l in gone {
+    for l in gone.into_iter().chain(restore) {
         close_view(&app, &l);
     }
     for (l, url) in moved {
@@ -766,7 +826,15 @@ fn create_view(
     let home = parsed.clone();
     let view_label = target.clone();
     let page_app = app.clone();
-    let builder = WebviewBuilder::new(&target, WebviewUrl::External(parsed))
+    let store = SITES
+        .lock()
+        .ok()
+        .and_then(|sites| sites.get(&target).and_then(|s| s.store));
+    let mut builder = WebviewBuilder::new(&target, WebviewUrl::External(parsed));
+    if let Some(store) = store {
+        builder = builder.data_store_identifier(store);
+    }
+    let builder = builder
         .user_agent(SAFARI_UA)
         .accept_first_mouse(true)
         .initialization_script(REPORTER)
@@ -1837,6 +1905,7 @@ pub fn lead_sleep(app: AppHandle, id: String) {
             listed: false,
             asleep: false,
             seen: std::time::Instant::now(),
+            store: None,
         });
     }
     if let Ok(mut shown) = SHOWN_LEAD.lock() {
@@ -1974,4 +2043,51 @@ unsafe fn clear_site_data(app_host: String) {
         ];
     });
     let _: () = msg_send![store, fetchDataRecordsOfTypes: types, completionHandler: &*found];
+    clear_own_stores();
+}
+
+/// Empties the sites' own data stores (a second account's cookies, see
+/// `Site::store`); every one this app made is a lead's. macOS 14+.
+#[cfg(target_os = "macos")]
+unsafe fn clear_own_stores() {
+    use block2::RcBlock;
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject, Bool, Sel};
+    let Some(store_class) = AnyClass::get(c"WKWebsiteDataStore") else {
+        return;
+    };
+    let fetch = Sel::register(c"fetchAllDataStoreIdentifiers:");
+    let can: Bool = msg_send![store_class, respondsToSelector: fetch];
+    if !can.as_bool() {
+        return;
+    }
+    let found = RcBlock::new(move |ids: *mut AnyObject| {
+        if ids.is_null() {
+            return;
+        }
+        let Some(store_class) = AnyClass::get(c"WKWebsiteDataStore") else {
+            return;
+        };
+        let Some(date_class) = AnyClass::get(c"NSDate") else {
+            return;
+        };
+        let types: *mut AnyObject = msg_send![store_class, allWebsiteDataTypes];
+        let since: *mut AnyObject = msg_send![date_class, distantPast];
+        let count: usize = msg_send![ids, count];
+        for i in 0..count {
+            let id: *mut AnyObject = msg_send![ids, objectAtIndex: i];
+            let store: *mut AnyObject = msg_send![store_class, dataStoreForIdentifier: id];
+            if store.is_null() {
+                continue;
+            }
+            let done = RcBlock::new(|| {});
+            let _: () = msg_send![
+                store,
+                removeDataOfTypes: types,
+                modifiedSince: since,
+                completionHandler: &*done
+            ];
+        }
+    });
+    let _: () = msg_send![store_class, fetchAllDataStoreIdentifiers: &*found];
 }

@@ -13,6 +13,9 @@ export type LeadSite = {
   position: number
   /** One of BUILT_IN (no table yet): read-only. */
   builtIn?: boolean
+  /** A second (third …) site on the same host, another account there: the
+   *  Mac app gives it its own cookies and storage (Profil terpisah). */
+  separate?: boolean
 }
 
 export const LEAD_SITES_KEY = ["lead-sites"] as const
@@ -43,12 +46,32 @@ const missingTable = (error: { code?: string } | null) =>
 async function fetchSites(): Promise<LeadSite[]> {
   const { data, error } = await supabase()
     .from("lead_sources")
-    .select("id, name, url, position")
+    .select("id, name, url, position, created_at")
     .order("position")
     .order("created_at")
   if (missingTable(error)) return BUILT_IN
   if (error) throw error
-  return (data ?? []) as LeadSite[]
+  return withProfiles((data ?? []) as (LeadSite & { created_at: string })[])
+}
+
+/**
+ * The oldest site on each host keeps the shared sign-ins (so those added
+ * before stay signed in); every later one on that host is `separate`.
+ * By age, not position: reordering never swaps whose cookies are whose.
+ */
+function withProfiles(
+  sites: (LeadSite & { created_at: string })[],
+): LeadSite[] {
+  const first = new Map<string, LeadSite & { created_at: string }>()
+  for (const site of sites) {
+    const host = hostOf(site.url)
+    const held = first.get(host)
+    if (!held || site.created_at < held.created_at) first.set(host, site)
+  }
+  return sites.map(({ created_at: _created, ...site }) => ({
+    ...site,
+    separate: first.get(hostOf(site.url))?.id !== site.id,
+  }))
 }
 
 /** The studio's sites (the Leads panel and Kelola situs). */

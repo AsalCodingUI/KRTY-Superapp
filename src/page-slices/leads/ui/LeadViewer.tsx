@@ -227,6 +227,7 @@ export function LeadViewer({
             carve.left > 0 ||
             (sheetBox ? Math.abs(r.left - sheetBox.left) < 2 : false),
           focus,
+          separate: Boolean(site.separate),
         })
         if (!gone) setNative(shown)
         if (shown && !gone) {

@@ -37,7 +37,9 @@ export function LeadsPreloader() {
       localStorage.setItem(OWNER_KEY, userId)
     } catch {}
     if (before && before !== userId)
-      void tauri()?.core.invoke("leads_reset").catch(() => {})
+      void tauri()
+        ?.core.invoke("leads_reset")
+        .catch(() => {})
   }, [enabled, userId])
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function LeadsPreloader() {
       url: s.url,
       name: s.name,
       pinned: isPinned(s, choices),
+      separate: Boolean(s.separate),
     }))
     // A moment after the app opens (the page first).
     const timer = window.setTimeout(async () => {
@@ -57,7 +60,7 @@ export function LeadsPreloader() {
       for (const site of list) {
         if (cancelled) return
         if (!site.pinned) continue
-        await preloadLead(site.id, site.url)
+        await preloadLead(site.id, site.url, site.separate)
         await new Promise((r) => setTimeout(r, 1500))
       }
     }, 3000)

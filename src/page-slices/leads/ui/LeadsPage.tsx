@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/empty-state"
 import { GroupedList, ListRow } from "@/components/grouped-list"
 import { PageHeader } from "@/components/page-header"
 import { ProjectAvatar } from "@/components/project-avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -134,8 +135,15 @@ export function LeadsPage() {
                   className="flex min-w-0 flex-1 flex-col"
                 >
                   <span className="truncate">{site.name}</span>
-                  <span className="text-muted-foreground text-meta truncate">
-                    {hostOf(site.url)}
+                  <span className="text-muted-foreground text-meta flex min-w-0 items-center gap-1.5">
+                    <span className="truncate">{hostOf(site.url)}</span>
+                    {/* Another account on a site already listed: its own
+                        sign-in in the Mac app (macOS 14+). */}
+                    {site.separate && (
+                      <Badge variant="secondary" title={t("separateHint")}>
+                        {t("separate")}
+                      </Badge>
+                    )}
                   </span>
                 </PrefetchLink>
                 {desktop && (

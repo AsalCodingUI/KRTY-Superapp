@@ -28,6 +28,8 @@ export async function showLead(
      *  opened; a placement update (resize, a side panel) leaves the focus
      *  where it is. */
     focus?: boolean
+    /** Its own cookies (a second account on that site). */
+    separate?: boolean
   },
 ): Promise<boolean> {
   const t = tauri()
@@ -44,6 +46,7 @@ export async function showLead(
       roundLeft: rect.roundLeft ?? false,
       name,
       focus: rect.focus ?? false,
+      separate: rect.separate ?? false,
     })
     return true
   } catch {
@@ -60,9 +63,9 @@ export async function hideLeads() {
 /** Loads a site in the background (hidden): its notifications and unread
  *  count are live before it's opened. False outside the app or in a
  *  build without it. */
-export async function preloadLead(id: string, url: string) {
+export async function preloadLead(id: string, url: string, separate = false) {
   try {
-    await tauri()?.core.invoke("lead_preload", { id, url })
+    await tauri()?.core.invoke("lead_preload", { id, url, separate })
     return true
   } catch {
     return false
@@ -76,7 +79,13 @@ export async function preloadLead(id: string, url: string) {
  * Views of sites no longer in `sites` close. False in a build without it.
  */
 export async function syncLeads(
-  sites: { id: string; url: string; name: string; pinned: boolean }[],
+  sites: {
+    id: string
+    url: string
+    name: string
+    pinned: boolean
+    separate: boolean
+  }[],
 ) {
   try {
     await tauri()?.core.invoke("lead_sync", { sites })
