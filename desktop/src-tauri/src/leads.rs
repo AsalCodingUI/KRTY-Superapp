@@ -604,7 +604,11 @@ fn site_may_load(link: &url::Url) -> bool {
 /// Shows the site `id` (`url`, https only) at the given rect of the app
 /// window (CSS pixels from the window's top left), making its web view on
 /// first use; every other lead is hidden.
-#[tauri::command]
+// Windows: off the main thread (`async`), since making a WebView2 from a
+// synchronous command deadlocks the app (Tauri's known issue on
+// Window::add_child): the app froze on opening a Leads site.
+#[cfg_attr(windows, tauri::command(async))]
+#[cfg_attr(not(windows), tauri::command)]
 #[allow(clippy::too_many_arguments)]
 pub fn lead_show(
     app: AppHandle,
@@ -670,7 +674,11 @@ pub fn lead_show(
 /// Loads a site's view in the background (hidden), when the app starts:
 /// its notifications, unread count and sign-in are live without opening
 /// it first. Nothing when it's loaded already.
-#[tauri::command]
+// Windows: off the main thread (`async`), since making a WebView2 from a
+// synchronous command deadlocks the app (Tauri's known issue on
+// Window::add_child): the app froze on opening a Leads site.
+#[cfg_attr(windows, tauri::command(async))]
+#[cfg_attr(not(windows), tauri::command)]
 pub fn lead_preload(
     app: AppHandle,
     id: String,
