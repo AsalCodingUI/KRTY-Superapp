@@ -152,32 +152,16 @@ export type MacRelease = {
 }
 
 /**
- * The newest published app update that has a Mac download. Posts are
- * newest version first; the first one whose .dmg is uploaded wins (a post
- * can go out before its file).
+ * The newest app version with a download for `platform` in the releases
+ * bucket, with its release notes post when there is one. The file decides,
+ * not the post: a release can go out before (or without) its notes, and the
+ * download card offered an old version while the newer ones had no post.
  */
 export async function fetchLatestMacRelease(
   platform: AppPlatform = devicePlatform(),
 ): Promise<MacRelease | null> {
   const supabase = createClient()
   const fileOf = (version: string) => releaseFile(version, platform)
-  const { data } = await supabase
-    .from("policy_documents")
-    .select("slug, title")
-    .eq("category", APP_UPDATE_CATEGORY)
-    .is("archived_at", null)
-    .not("current_version_id", "is", null)
-    .order("updated_at", { ascending: false })
-    .limit(20)
-  const posts = ((data ?? []) as { slug: string; title: string }[])
-    .map((d) => ({
-      slug: d.slug,
-      version: d.title.match(/\d+\.\d+\.\d+/)?.[0],
-    }))
-    .filter((d): d is { slug: string; version: string } => Boolean(d.version))
-    .sort((a, b) => (isNewerVersion(a.version, b.version) ? -1 : 1))
-  // The newest few at once (not one round trip after another); the first
-  // (newest) with its file wins.
   const has = async (version: string) => {
     const { data: files } = await supabase.storage
       .from(RELEASE_BUCKET)
@@ -186,40 +170,39 @@ export async function fetchLatestMacRelease(
       files?.some((f: { name: string }) => f.name === fileOf(version)),
     )
   }
-  // The newest first (almost always there: one request), the next four
-  // together only if it isn't.
-  const top = posts.slice(0, 5)
-  const found =
-    top.length && (await has(top[0].version))
-      ? [true]
-      : [false, ...(await Promise.all(top.slice(1).map((p) => has(p.version))))]
-  const post = top[found.indexOf(true)]
-  if (post)
-    return {
-      ...post,
-      platform,
-      path: `${releaseFolder(post.version)}/${fileOf(post.version)}`,
-    }
-  // No post for it (yet): the highest version uploaded to the bucket, so a
-  // .dmg put there is downloadable even before its release notes are out.
-  const { data: folders } = await supabase.storage
-    .from(RELEASE_BUCKET)
-    .list("kretya-flow", { limit: 100 })
+  const [{ data: folders }, { data: posts }] = await Promise.all([
+    supabase.storage.from(RELEASE_BUCKET).list("kretya-flow", { limit: 100 }),
+    supabase
+      .from("policy_documents")
+      .select("slug, title")
+      .eq("category", APP_UPDATE_CATEGORY)
+      .is("archived_at", null)
+      .not("current_version_id", "is", null)
+      .order("updated_at", { ascending: false })
+      .limit(20),
+  ])
   const versions = ((folders ?? []) as { name: string }[])
     .map((f) => f.name)
     .filter((v) => /^\d+\.\d+\.\d+$/.test(v))
     .sort((a, b) => (isNewerVersion(a, b) ? -1 : 1))
-  const topVersions = versions.slice(0, 5)
-  const uploaded = await Promise.all(topVersions.map(has))
-  const version = topVersions[uploaded.indexOf(true)]
-  if (version)
-    return {
-      slug: null,
-      version,
-      platform,
-      path: `${releaseFolder(version)}/${fileOf(version)}`,
-    }
-  return null
+  // The newest first (almost always there: one request), the next few
+  // together only if it isn't (a Mac-only or Windows-only release).
+  const top = versions.slice(0, 6)
+  const found =
+    top.length && (await has(top[0]))
+      ? [true]
+      : [false, ...(await Promise.all(top.slice(1).map(has)))]
+  const version = top[found.indexOf(true)]
+  if (!version) return null
+  const post = ((posts ?? []) as { slug: string; title: string }[]).find(
+    (d) => d.title.match(/\d+\.\d+\.\d+/)?.[0] === version,
+  )
+  return {
+    slug: post?.slug ?? null,
+    version,
+    platform,
+    path: `${releaseFolder(version)}/${fileOf(version)}`,
+  }
 }
 
 /**
