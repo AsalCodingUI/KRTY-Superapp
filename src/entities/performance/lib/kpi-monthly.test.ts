@@ -15,6 +15,7 @@ import {
   monthResult,
   monthsOf,
   quarterOfMonth,
+  quarterScore,
   roundScore,
   RUBRIC_CRITERIA,
   rubricAverage,
@@ -167,8 +168,21 @@ describe("monthResult", () => {
   })
 })
 
+describe("quarterScore", () => {
+  it("is 90% the months and 10% the 360 (spec test 2)", () => {
+    expect(roundScore(quarterScore([82, 78.7, 80], 4)!)).toBe(80.2)
+    expect(quarterScore([80, 80, 80], 5)).toBeCloseTo(82)
+  })
+  it("is the months alone without a 360 result", () => {
+    expect(quarterScore([80, null, 70], null)).toBe(75)
+  })
+  it("needs a published month", () => {
+    expect(quarterScore([null, null, null], 5)).toBeNull()
+  })
+})
+
 describe("averageScore", () => {
-  it("averages the months of a quarter (spec test 2)", () => {
+  it("averages the months of a quarter", () => {
     expect(roundScore(averageScore([82, 78.7, 80])!)).toBe(80.2)
   })
 

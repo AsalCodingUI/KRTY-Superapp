@@ -25,7 +25,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  averageScore,
   isTrialMonth,
   KPI_MODES,
   quarterOfMonth,
@@ -161,7 +160,7 @@ export function MonthlyKpiView({
           <ModeCard key={mode} mode={mode} month={month} />
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <HomeCard
           title={t("attitude")}
           actions={
@@ -177,12 +176,14 @@ export function MonthlyKpiView({
           {month.attitudeNote && (
             <p className="text-sm whitespace-pre-line">{month.attitudeNote}</p>
           )}
+        </HomeCard>
+        <QuarterCard kpi={kpi} month={month}>
           {staff ? (
             <Their360Actions userId={userId} period={scope} />
           ) : (
             <My360Actions period={scope} />
           )}
-        </HomeCard>
+        </QuarterCard>
         <MyOneOnOneCard
           period={scope}
           subject={staff ? { id: userId, name } : undefined}
@@ -210,6 +211,53 @@ export function MonthlyKpiView({
         )}
       </div>
     </div>
+  )
+}
+
+/** The quarter's score: its months for 90%, the 360 for 10%. */
+function QuarterCard({
+  kpi,
+  month,
+  children,
+}: {
+  kpi: MonthlyKpi
+  month: MonthKpi
+  children: React.ReactNode
+}) {
+  const t = useT("kpi")
+  const f = useKpiFormat()
+  const id = quarterOfMonth(month.month)
+  const quarter = kpi.quarters.find((q) => q.quarter === id)
+  const review = quarter?.review360 ?? null
+  return (
+    <HomeCard
+      title={t("quarterTitle", { quarter: quarterShort(id) })}
+      actions={
+        <span className="text-heading text-stat tabular-nums">
+          {quarter?.score == null ? <EmptyValue /> : f.final(quarter.score)}
+        </span>
+      }
+    >
+      <div className="flex flex-col">
+        <HomeRow
+          title={t("quarterMonths")}
+          subtitle={t("quarterWeight", { n: review === null ? 100 : 90 })}
+          trailing={
+            quarter?.months == null ? <EmptyValue /> : f.final(quarter.months)
+          }
+        />
+        <HomeRow
+          title={t("quarterReview")}
+          subtitle={
+            review === null
+              ? t("quarterReviewNone")
+              : t("quarterReviewWeight", { score: f.rubric(review) })
+          }
+          trailing={review === null ? <EmptyValue /> : f.final(review * 20)}
+        />
+      </div>
+      {children}
+    </HomeCard>
   )
 }
 
@@ -310,7 +358,9 @@ function Hero({
   const { final, work } = month.result
   const quarter = quarterShort(quarterOfMonth(month.month))
   const done = kpi.months.filter((m) => m.publishedAt)
-  const average = averageScore(done.map((m) => m.result.final))
+  const average =
+    kpi.quarters.find((q) => q.quarter === quarterOfMonth(month.month))
+      ?.score ?? null
   const ready = final !== null && month.weeksMissing === 0
 
   const bonus = month.bonuses.reduce((sum, b) => sum + b.points, 0)
@@ -383,7 +433,6 @@ function Hero({
             delays={delays}
             name={name}
             label={label}
-            quarter={quarter}
             ready={ready}
           />
         )}
@@ -463,7 +512,6 @@ function StaffActions({
   delays,
   name,
   label,
-  quarter,
   ready,
 }: {
   kpi: MonthlyKpi
@@ -472,7 +520,6 @@ function StaffActions({
   delays: Delay[]
   name: string
   label: string
-  quarter: string
   ready: boolean
 }) {
   const t = useT("kpi")
@@ -586,10 +633,8 @@ function StaffActions({
           onOpenChange={(open) => setForm((p) => ({ ...p, open }))}
           person={kpi.employee}
           kpi={month}
-          review360={kpi.review360}
           works={works}
           delays={delays}
-          quarter={quarter}
           onSaved={refresh}
         />
       )}
@@ -727,20 +772,18 @@ function ModeCard({ mode, month }: { mode: KpiMode; month: MonthKpi }) {
   )
 }
 
-/** A whole year: each quarter's average, opening that quarter. */
+/** A whole year: each quarter's score, opening that quarter. */
 function YearOverview({ kpi }: { kpi: MonthlyKpi }) {
   const t = useT("kpi")
   const f = useKpiFormat()
   const pathname = usePathname()
-  const quarters = [...new Set(kpi.months.map((m) => quarterOfMonth(m.month)))]
   return (
     <HomeCard title={t("quarterOverview")}>
       <div className="flex flex-col">
-        {quarters.map((quarter) => {
+        {kpi.quarters.map(({ quarter, score }) => {
           const done = kpi.months.filter(
             (m) => quarterOfMonth(m.month) === quarter && m.publishedAt,
           )
-          const average = averageScore(done.map((m) => m.result.final))
           return (
             <HomeRow
               key={quarter}
@@ -749,9 +792,9 @@ function YearOverview({ kpi }: { kpi: MonthlyKpi }) {
               subtitle={t("monthsCount", { n: done.length })}
               trailing={
                 <>
-                  <CategoryChip score={average} />
+                  <CategoryChip score={score} />
                   <span className="w-12 text-right">
-                    {average === null ? <EmptyValue /> : f.final(average)}
+                    {score === null ? <EmptyValue /> : f.final(score)}
                   </span>
                 </>
               }

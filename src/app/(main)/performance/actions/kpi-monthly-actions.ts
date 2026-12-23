@@ -5,6 +5,7 @@ import {
   addWorkingDays,
   availableDays,
   averageScore,
+  quarterScore,
   bonusesAreValid,
   DISPUTE_DAYS,
   isKpiRole,
@@ -94,11 +95,19 @@ export type MonthKpi = {
   result: MonthResult
 }
 
+export type QuarterKpi = {
+  quarter: string
+  /** The average of its published months. */
+  months: number | null
+  /** The 360 average (1–5); null until it's processed. */
+  review360: number | null
+  score: number | null
+}
+
 export type MonthlyKpi = {
   employee: MonthlyPerson
   months: MonthKpi[]
-  /** Stakeholders: the quarter's 360 result, to help score the attitude. */
-  review360: number | null
+  quarters: QuarterKpi[]
   /** What the scores are based on (a quarter only, not a year). */
   works: WorkReview[]
   delays: Delay[]
@@ -108,7 +117,8 @@ export type MonthlyKpi = {
 export type MonthlyTeamRow = MonthlyPerson & {
   role: KpiRole | null
   months: { month: string; final: number | null; published: boolean }[]
-  /** Published months only. */
+  quarters: QuarterKpi[]
+  /** The quarter's score, or a year's average of its quarters. */
   average: number | null
   /** Months whose score they contest, still to be answered. */
   disputes: string[]
@@ -399,20 +409,61 @@ function withoutDraft(month: MonthKpi): MonthKpi {
   }
 }
 
-async function review360Of(
+/** The 360 averages (1–5) per person and quarter, once processed. */
+async function reviews360(
   supabase: Supabase,
-  userId: string,
-  quarter: string,
+  quarters: string[],
+  userId?: string,
 ) {
-  const { data } = await supabase
+  let query = supabase
     .from("performance_summaries")
-    .select("overall_percentage, review_cycles!inner(quarter)")
-    .eq("review_cycles.quarter", quarter)
-    .eq("reviewee_id", userId)
-  const scores = ((data ?? []) as { overall_percentage: number | null }[])
-    .map((s) => s.overall_percentage)
-    .filter((s): s is number => s !== null)
-  return averageScore(scores.map(Number))
+    .select("reviewee_id, overall_score, review_cycles!inner(quarter)")
+    .in("review_cycles.quarter", quarters)
+  if (userId) query = query.eq("reviewee_id", userId)
+  const { data, error } = await query
+  if (error) throw new Error(error.message)
+  const rows = (data ?? []) as unknown as {
+    reviewee_id: string
+    overall_score: number | null
+    review_cycles: { quarter: string }
+  }[]
+  const scores = new Map(
+    rows.flatMap((r) =>
+      r.overall_score === null
+        ? []
+        : [
+            [
+              `${r.reviewee_id}:${r.review_cycles.quarter}`,
+              Number(r.overall_score),
+            ] as const,
+          ],
+    ),
+  )
+  return (id: string, quarter: string) => scores.get(`${id}:${quarter}`) ?? null
+}
+
+const quartersIn = (months: string[]) => [
+  ...new Set(months.map(quarterOfMonth)),
+]
+
+/** The scores per quarter of these months. */
+function quartersOf(
+  userId: string,
+  months: MonthKpi[],
+  reviewOf: Awaited<ReturnType<typeof reviews360>>,
+): QuarterKpi[] {
+  return quartersIn(months.map((m) => m.month)).map((quarter) => {
+    const finals = publishedFinals(
+      months.filter((m) => quarterOfMonth(m.month) === quarter),
+    )
+    const review360 = reviewOf(userId, quarter)
+    return {
+      quarter,
+      months: averageScore(finals),
+      review360,
+      score: quarterScore(finals, review360),
+    }
+  })
 }
 
 const publishedFinals = (months: MonthKpi[]) =>
@@ -421,8 +472,10 @@ const publishedFinals = (months: MonthKpi[]) =>
 function teamRow(
   person: ProfileRow,
   months: MonthKpi[],
+  reviewOf: Awaited<ReturnType<typeof reviews360>>,
   disputes: string[] = [],
 ): MonthlyTeamRow {
+  const quarters = quartersOf(person.id, months, reviewOf)
   return {
     ...personOf(person),
     role: kpiRoleOf(person),
@@ -431,7 +484,8 @@ function teamRow(
       final: m.result.final,
       published: Boolean(m.publishedAt),
     })),
-    average: averageScore(publishedFinals(months)),
+    quarters,
+    average: averageScore(quarters.map((q) => q.score)),
     disputes,
   }
 }
@@ -456,9 +510,9 @@ export async function getMonthlyKpi(
       .maybeSingle()
     if (!person) return { success: false, error: t("errMember") }
     const year = scope.endsWith("All")
-    const [loaded, review360, inputs] = await Promise.all([
+    const [loaded, reviewOf, inputs] = await Promise.all([
       loadMonths(me.supabase, [person as ProfileRow], monthsOf(scope)),
-      me.staff && !year ? review360Of(me.supabase, userId, scope) : null,
+      reviews360(me.supabase, quartersIn(monthsOf(scope)), userId),
       year ? null : loadInputs(me.supabase, userId, monthsOf(scope)),
     ])
     const months = (loaded.get(userId) ?? [])
@@ -484,7 +538,7 @@ export async function getMonthlyKpi(
       data: {
         employee: personOf(person as ProfileRow),
         months,
-        review360,
+        quarters: quartersOf(userId, months, reviewOf),
         works: inputs?.works ?? [],
         delays: inputs?.delays ?? [],
         disputes: inputs?.disputes ?? [],
@@ -506,13 +560,14 @@ export async function getMonthlyTeam(
   if (!usesMonthlyKpi(scope)) return { success: false, error: t("loadFailed") }
   try {
     const people = await employees(me.supabase)
-    const [loaded, open] = await Promise.all([
+    const [loaded, open, reviewOf] = await Promise.all([
       loadMonths(me.supabase, people, monthsOf(scope)),
       me.supabase
         .from("kpi_disputes")
         .select("user_id, month")
         .eq("status", "open")
         .in("month", monthsOf(scope)),
+      reviews360(me.supabase, quartersIn(monthsOf(scope))),
     ])
     if (open.error) throw new Error(open.error.message)
     const disputes = groupBy(
@@ -525,6 +580,7 @@ export async function getMonthlyTeam(
         teamRow(
           p,
           loaded.get(p.id) ?? [],
+          reviewOf,
           (disputes.get(p.id) ?? []).map((d) => d.month).sort(),
         ),
       ),
@@ -558,11 +614,14 @@ export async function getLatestMonthlyTeam(
   }
   try {
     const people = await employees(me.supabase)
-    const loaded = await loadMonths(
-      me.supabase,
-      people,
-      [...quarters].reverse().flatMap(monthsOf),
-    )
+    const [loaded, reviewOf] = await Promise.all([
+      loadMonths(
+        me.supabase,
+        people,
+        [...quarters].reverse().flatMap(monthsOf),
+      ),
+      reviews360(me.supabase, quarters),
+    ])
     for (const quarter of quarters) {
       const rows = people.map((p) =>
         teamRow(
@@ -570,6 +629,7 @@ export async function getLatestMonthlyTeam(
           (loaded.get(p.id) ?? []).filter(
             (m) => quarterOfMonth(m.month) === quarter,
           ),
+          reviewOf,
         ),
       )
       if (rows.some((r) => r.average !== null)) return { quarter, rows }

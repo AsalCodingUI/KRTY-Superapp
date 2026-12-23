@@ -83,22 +83,17 @@ export function MonthlyScoreSheet({
   onOpenChange,
   person,
   kpi,
-  review360,
   works,
   delays,
-  quarter,
   onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   person: MonthlyPerson
   kpi: MonthKpi
-  review360: number | null
   /** The month's own. */
   works: WorkReview[]
   delays: Delay[]
-  /** "Q1 2027" */
-  quarter: string
   onSaved: () => Promise<unknown>
 }) {
   const t = useT("kpi")
@@ -271,10 +266,7 @@ export function MonthlyScoreSheet({
                 <div className="min-w-0">
                   <h2 className="text-foreground text-sm">{t("attitude")}</h2>
                   <p className="text-muted-foreground text-meta">
-                    {t("attitudeTarget")}{" "}
-                    {review360 === null
-                      ? t("review360None", { quarter })
-                      : t("review360", { quarter, n: Math.round(review360) })}
+                    {t("attitudeTarget")}
                   </p>
                 </div>
                 <ScorePicker

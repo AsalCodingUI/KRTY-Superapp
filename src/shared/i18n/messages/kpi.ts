@@ -75,7 +75,7 @@ const id = {
   modeProject: "Kerja project",
   modeInternal: "Kerja internal",
   attitude: "Sikap kerja",
-  attitudeTarget: "Bobot 20% dari nilai akhir. Hasil 360 jadi bahan.",
+  attitudeTarget: "Bobot 20% dari nilai akhir.",
   trial: "Masa uji coba",
   trialHint: "Januari sampai Maret 2027. Nilai belum dipakai buat bonus.",
   draft: "Draf",
@@ -105,7 +105,14 @@ const id = {
   waitingStaff: "Nilai {month} belum lengkap.",
   readyStaff: "Nilai {month} siap diterbitkan.",
   publishedOn: "Terbit {date}",
-  quarterAverage: "Rata-rata {quarter} {score}, {n} dari 3 bulan",
+  quarterAverage: "Nilai {quarter} {score}, {n} dari 3 bulan",
+  quarter: "Kuartal",
+  quarterTitle: "Nilai {quarter}",
+  quarterMonths: "Rata-rata bulanan",
+  quarterWeight: "Bobot {n}%",
+  quarterReview: "360 review",
+  quarterReviewWeight: "Bobot 10% · rata-rata {score} dari 5",
+  quarterReviewNone: "Belum ada hasil, jadi belum dihitung",
   quarterOverview: "Nilai per kuartal",
   monthsCount: "{n} dari 3 bulan",
   workResult: "Hasil kerja",
@@ -153,8 +160,6 @@ const id = {
   saveDraft: "Simpan draf",
   saving: "Menyimpan…",
   saved: "Draf nilai tersimpan",
-  review360: "Hasil 360 {quarter} {n}%",
-  review360None: "Hasil 360 {quarter} belum ada",
 
   // Day allocation
   tabDays: "Hari kerja",
@@ -294,7 +299,7 @@ const id = {
   // Dashboard
   homeEmpty: "Belum ada nilai yang terbit di periode ini.",
   homeCaption: "Nilai {month}",
-  homeAverage: "Rata-rata kuartal {score}",
+  homeAverage: "Nilai kuartal {score}",
 
   // Errors
   errLogin: "Masuk dulu ya",
@@ -395,7 +400,7 @@ const en: Record<keyof typeof id, string> = {
   modeProject: "Project work",
   modeInternal: "Internal work",
   attitude: "Attitude",
-  attitudeTarget: "20% of the final score. The 360 result feeds into it.",
+  attitudeTarget: "20% of the final score.",
   trial: "Trial period",
   trialHint: "January to March 2027. Scores don't count towards bonuses yet.",
   draft: "Draft",
@@ -423,7 +428,14 @@ const en: Record<keyof typeof id, string> = {
   waitingStaff: "The {month} score isn't complete yet.",
   readyStaff: "The {month} score is ready to publish.",
   publishedOn: "Published {date}",
-  quarterAverage: "{quarter} average {score}, {n} of 3 months",
+  quarterAverage: "{quarter} score {score}, {n} of 3 months",
+  quarter: "Quarter",
+  quarterTitle: "{quarter} score",
+  quarterMonths: "Monthly average",
+  quarterWeight: "Weight {n}%",
+  quarterReview: "360 review",
+  quarterReviewWeight: "Weight 10% · average {score} out of 5",
+  quarterReviewNone: "No result yet, so not counted",
   quarterOverview: "Score per quarter",
   monthsCount: "{n} of 3 months",
   workResult: "Work",
@@ -470,8 +482,6 @@ const en: Record<keyof typeof id, string> = {
   saveDraft: "Save draft",
   saving: "Saving…",
   saved: "Draft saved",
-  review360: "{quarter} 360 result {n}%",
-  review360None: "No {quarter} 360 result yet",
 
   tabDays: "Working days",
   daysHint:
@@ -603,7 +613,7 @@ const en: Record<keyof typeof id, string> = {
 
   homeEmpty: "No published score in this period yet.",
   homeCaption: "{month} score",
-  homeAverage: "Quarter average {score}",
+  homeAverage: "Quarter score {score}",
 
   errLogin: "Sign in first",
   errAccess: "You can't see this score",

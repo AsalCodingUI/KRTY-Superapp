@@ -5,7 +5,6 @@ import { EmptyValue } from "@/components/empty-value"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
-  averageScore,
   isTrialMonth,
   quarterOfMonth,
 } from "@/entities/performance/lib/kpi-monthly"
@@ -43,13 +42,12 @@ export function MonthlyHomeKpiCard({
     ? data.data.months.filter((m) => m.publishedAt)
     : []
   const month = published.at(-1)
-  const quarterAverage = averageScore(
-    published
-      .filter(
-        (m) => month && quarterOfMonth(m.month) === quarterOfMonth(month.month),
-      )
-      .map((m) => m.result.final),
-  )
+  const quarterScore =
+    data?.success && month
+      ? (data.data.quarters.find(
+          (q) => q.quarter === quarterOfMonth(month.month),
+        )?.score ?? null)
+      : null
   const parts = [
     { label: tk("modeProject"), value: month?.result.project ?? null },
     { label: tk("modeInternal"), value: month?.result.internal ?? null },
@@ -95,8 +93,8 @@ export function MonthlyHomeKpiCard({
                   ? tk("homeEmpty")
                   : [
                       tk("homeCaption", { month: f.month(month.month) }),
-                      quarterAverage !== null &&
-                        tk("homeAverage", { score: f.final(quarterAverage) }),
+                      quarterScore !== null &&
+                        tk("homeAverage", { score: f.final(quarterScore) }),
                     ]
                       .filter(Boolean)
                       .join(" · ")}

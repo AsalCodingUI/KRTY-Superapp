@@ -11,7 +11,8 @@
  * - Final = 20 x (0.8 x work + 0.2 x attitude) + bonus, capped at 100.
  * - What the scores are based on: rubric reviews per work, delays caused by
  *   the client, and the person's own assessment (to compare, never counted).
- * - A quarter is the average of its published months.
+ * - A quarter is 90% the average of its published months and 10% the 360
+ *   review; without a 360 result, just the average.
  */
 
 import type { MessageKey } from "@/shared/i18n/messages"
@@ -252,6 +253,18 @@ export function averageScore(finals: (number | null)[]) {
   return known.length
     ? known.reduce((sum, f) => sum + f, 0) / known.length
     : null
+}
+
+const REVIEW_SHARE = 0.1
+
+/** A quarter's score from its months and the 360 average (1–5, or null). */
+export function quarterScore(
+  finals: (number | null)[],
+  review360: number | null,
+) {
+  const months = averageScore(finals)
+  if (months === null || review360 === null) return months
+  return (1 - REVIEW_SHARE) * months + REVIEW_SHARE * 20 * review360
 }
 
 export type CategoryTone = "success" | "info" | "warning" | "destructive"

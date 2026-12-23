@@ -13,7 +13,6 @@ import {
   categoryFor,
   isTrialMonth,
   KPI_ROLE_LABELS,
-  quarterOfMonth,
 } from "@/entities/performance/lib/kpi-monthly"
 import { todayJakarta } from "@/entities/performance/lib/kpi-phases"
 import { cn } from "@/lib/utils"
@@ -39,7 +38,7 @@ const GRID = {
 
 type Cell = { key: string; score: number | null; draft: boolean }
 
-/** A quarter's three months as they are; a year as its quarters' averages. */
+/** A quarter's three months as they are; a year as its quarters' scores. */
 function cellsOf(row: MonthlyTeamRow, year: boolean): Cell[] {
   if (!year)
     return row.months.map((m) => ({
@@ -47,14 +46,9 @@ function cellsOf(row: MonthlyTeamRow, year: boolean): Cell[] {
       score: m.final,
       draft: !m.published,
     }))
-  const quarters = [...new Set(row.months.map((m) => quarterOfMonth(m.month)))]
-  return quarters.map((q) => ({
-    key: q,
-    score: averageScore(
-      row.months
-        .filter((m) => quarterOfMonth(m.month) === q)
-        .map((m) => (m.published ? m.final : null)),
-    ),
+  return row.quarters.map((q) => ({
+    key: q.quarter,
+    score: q.score,
     draft: false,
   }))
 }
@@ -151,7 +145,7 @@ export function MonthlyTeamList({ scope }: { scope: string }) {
               {year ? c.key.slice(5) : f.monthShort(c.key)}
             </span>
           ))}
-          <span className="text-right">{t("average")}</span>
+          <span className="text-right">{t(year ? "average" : "quarter")}</span>
           <span className="hidden md:block">{t("category")}</span>
           <span />
         </ListColumns>
