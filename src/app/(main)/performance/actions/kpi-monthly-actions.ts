@@ -27,6 +27,7 @@ import {
   type KpiRole,
   type MonthResult,
 } from "@/entities/performance/lib/kpi-monthly"
+import type { InternalBrief } from "@/entities/performance/lib/kpi-internal"
 import { getT } from "@/shared/i18n/server"
 import { revalidatePath } from "next/cache"
 import type { Delay, Dispute, WorkReview } from "./kpi-inputs-actions"
@@ -110,6 +111,8 @@ export type MonthlyKpi = {
   quarters: QuarterKpi[]
   /** What the scores are based on (a quarter only, not a year). */
   works: WorkReview[]
+  /** Their cards on the KPI board: unfinished, or scored in this period. */
+  briefs: InternalBrief[]
   delays: Delay[]
   disputes: Dispute[]
 }
@@ -138,6 +141,8 @@ export type DayWeek = {
 
 export type DayRow = MonthlyPerson & {
   weeks: DayWeek[]
+  /** Client projects they were on this month, to help fill it in. */
+  projects: string[]
   published: boolean
   /** The viewer's own row: someone else fills it in. */
   own: boolean
@@ -540,6 +545,7 @@ export async function getMonthlyKpi(
         months,
         quarters: quartersOf(userId, months, reviewOf),
         works: inputs?.works ?? [],
+        briefs: inputs?.briefs ?? [],
         delays: inputs?.delays ?? [],
         disputes: inputs?.disputes ?? [],
       },
@@ -655,12 +661,21 @@ export async function getDayAllocations(
     const people = (await employees(supabase)).filter((p) => kpiRoleOf(p))
     const ids = people.map((p) => p.id)
     if (ids.length === 0) return { success: true, data: [] }
-    const [allocations, off, closed] = await Promise.all([
+    const [allocations, off, closed, held] = await Promise.all([
       allocationsFor(supabase, ids, [month]),
       daysOff(supabase, ids, `${month}-01`, monthEnd(month)),
       supabase.rpc("kpi_published_users", { p_month: month }),
+      supabase.rpc("kpi_projects_held", {
+        p_from: `${month}-01`,
+        p_to: monthEnd(month),
+      }),
     ])
     if (closed.error) throw new Error(closed.error.message)
+    if (held.error) throw new Error(held.error.message)
+    const projects = groupBy(
+      (held.data ?? []) as { user_id: string; name: string }[],
+      (h) => h.user_id,
+    )
     const published = new Set(closed.data ?? [])
     const byWeek = new Map(
       allocations.map((a) => [`${a.user_id}:${a.week_start}`, a]),
@@ -672,6 +687,7 @@ export async function getDayAllocations(
       data: people.map((p) => ({
         ...personOf(p),
         own: p.id === me.id,
+        projects: (projects.get(p.id) ?? []).map((h) => h.name),
         published: published.has(p.id),
         weeks: weeks.map((w) => {
           const row = byWeek.get(`${p.id}:${w.start}`)

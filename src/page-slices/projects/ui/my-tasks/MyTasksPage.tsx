@@ -45,6 +45,7 @@ import { TaskBoard } from "../workspace/TaskBoard"
 import { TaskContextTarget, type TaskMenuConfig } from "../workspace/task-menu"
 import {
   byPosition,
+  deleteErrorKey,
   deleteTaskUndoable,
   duplicateTask,
   registerDuplicateUndo,
@@ -52,6 +53,7 @@ import {
   topPosition,
   statusOf,
   statusPatch,
+  useKpiBoardId,
   type TaskStatus,
 } from "../workspace/task-data"
 import { dueLabel } from "../workspace/task-utils"
@@ -91,7 +93,8 @@ export function MyTasksPage() {
   const tu = useT("undo")
   const viewer = useViewer()
   const { data, isLoading } = useMyTasks(viewer.id)
-  const writer = useMyTaskWriter(viewer.id, () => toast.error(t("errSaveTask")))
+  const writer = useMyTaskWriter(viewer.id)
+  const boardId = useKpiBoardId()
   // v2: the list is now the list | task split (the default).
   const [view, setView] = useViewMode("my-tasks-split", "list")
   // Phones always get the list: a board doesn't fit.
@@ -242,7 +245,7 @@ export function MyTasksPage() {
       label: tu("taskDelete", { title: row?.title ?? "" }),
       refresh,
     })
-    if (error) toast.error(t("errDeleteTask"))
+    if (error) toast.error(t(deleteErrorKey(error)))
     refresh()
   }
 
@@ -412,6 +415,7 @@ export function MyTasksPage() {
         ) : (
           <div>
             <TaskBoard
+              pausable={scoped.some((task) => task.project_id === boardId)}
               tasks={scoped}
               subsOf={subsOf}
               commentCounts={commentCounts}

@@ -38,8 +38,10 @@ import {
   useCanManageProject,
   useInvalidate,
   useSteps,
+  useViewer,
   useWorkspace,
 } from "./data"
+import { KpiBoardSwitch } from "./KpiBrief"
 import { StopPhasesDialog } from "./PhaseMode"
 import { initials } from "@/shared/lib/initials"
 
@@ -85,6 +87,8 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
   const tc = useT("common")
   const tcl = useT("clients")
   const tpr = useT("processes")
+  const tk = useT("kpi")
+  const { isAdmin } = useViewer()
   const dateLocale = useDateLocale()
   const router = useRouter()
   const queryClient = useQueryClient()
@@ -343,6 +347,22 @@ export function ProjectSettings({ projectId }: { projectId: string }) {
                 projectId={project.id}
                 projectName={project.name}
               />
+            )}
+
+            {isAdmin && (
+              <Card
+                title={tk("boardTitle")}
+                action={
+                  <KpiBoardSwitch
+                    projectId={project.id}
+                    on={project.kpi_board}
+                  />
+                }
+              >
+                <p className="text-muted-foreground p-4 text-sm">
+                  {tk("boardHint")}
+                </p>
+              </Card>
             )}
 
             {canManage && (

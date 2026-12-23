@@ -38,7 +38,9 @@ import type { TaskRow, TeamMember } from "./data"
 import { StatusDot } from "./TaskBoard"
 import {
   STATUS_LABEL,
-  TASK_STATUSES,
+  isKpiCard,
+  taskStatuses,
+  useKpiBoardId,
   statusOf,
   type TaskStatus,
 } from "./task-data"
@@ -116,6 +118,7 @@ export function useTaskMenu() {
   const tm = useT("ctxmenu")
   const locale = useDateLocale()
   const router = useRouter()
+  const boardId = useKpiBoardId()
 
   return useCallback(
     (cfg: TaskMenuConfig): CtxSection[] => {
@@ -143,7 +146,7 @@ export function useTaskMenu() {
               label: t("status"),
               icon: statusIcon(status),
               hint: tp(STATUS_LABEL[status]),
-              submenu: TASK_STATUSES.map((s) => ({
+              submenu: taskStatuses(isKpiCard(task, boardId)).map((s) => ({
                 id: s,
                 label: tp(STATUS_LABEL[s]),
                 icon: statusIcon(s),
@@ -379,7 +382,7 @@ export function useTaskMenu() {
         },
       ].filter((s) => s.items.length > 0)
     },
-    [t, tp, tm, locale, router],
+    [t, tp, tm, locale, router, boardId],
   )
 }
 

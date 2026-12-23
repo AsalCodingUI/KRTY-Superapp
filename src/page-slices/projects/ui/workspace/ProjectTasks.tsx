@@ -65,6 +65,7 @@ import {
 } from "./task-menu"
 import {
   byPosition,
+  deleteErrorKey,
   deleteTaskUndoable,
   duplicateTask,
   registerDuplicateUndo,
@@ -113,7 +114,7 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
   const { data: commentCounts = NO_COUNTS } = useCommentCounts(projectId)
   const viewer = useViewer()
   const invalidate = useInvalidate(projectId)
-  const writer = useTaskWriter(projectId, () => toast.error(t("errSaveTask")))
+  const writer = useTaskWriter(projectId)
   const [view, setView] = useViewMode("project-tasks", "kanban")
   const board = view !== "list"
   const [filter, setFilter] = useState<Filter>("todo")
@@ -300,7 +301,7 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
       label: tu("taskDelete", { title }),
       refresh: () => invalidate("tasks"),
     })
-    if (error) toast.error(t("errDeleteTask"))
+    if (error) toast.error(t(deleteErrorKey(error)))
     invalidate("tasks")
   }
 
@@ -420,6 +421,7 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
             </div>
           ) : (
             <TaskBoard
+              pausable={workspace?.project?.kpi_board}
               tasks={boardTasks}
               subsOf={subsOf}
               commentCounts={commentCounts}

@@ -13,6 +13,7 @@ unread dots. Live examples: **/ui** → Badge.
 | Contract status                          | `StatusBadge`                                              | `src/page-slices/contracts/ui/parts.tsx`                                                   |
 | KPI rating                               | `RatingChip`                                               | `src/page-slices/performance/ui/kpi/RatingChip.tsx`                                        |
 | Monthly KPI category (from 2027)         | `CategoryChip`                                             | `src/page-slices/performance/ui/kpi/monthly/CategoryChip.tsx`                              |
+| Card on the internal work board (KPI)    | `BriefChip`                                                | `src/page-slices/performance/ui/kpi/monthly/InternalWork.tsx`                              |
 | Work rubric (monthly KPI)                | `RubricChip`                                               | `src/page-slices/performance/ui/kpi/monthly/RubricChip.tsx`                                |
 | 360 review cycle                         | `CycleStatusBadge`                                         | `src/page-slices/performance/ui/review/cycle-status.tsx`                                   |
 | Contract ending soon                     | `EndingChip` (amber `ListChip`)                            | `contracts/ui/parts.tsx`                                                                   |
@@ -84,6 +85,7 @@ warning 11, success 9, info 6, destructive 4, default 3.
 | KPI rating                   | Exceptional → success · Above → info · Meets → secondary · Below → warning · Needs work → destructive               | `RatingChip` + `entities/performance/lib/kpi.ts`               |
 | Monthly KPI category         | Above target → success · On target → info · Needs improvement → warning · Needs an improvement plan → destructive   | `CategoryChip` + `entities/performance/lib/kpi-monthly.ts`     |
 | Work rubric                  | 4.0 or higher → success · below → warning · not all criteria scored → secondary                                     | `RubricChip`                                                   |
+| Internal work card (KPI)     | to do → secondary · in progress → info · paused → outline · review → warning · done, no score yet → success         | `STATE`, `performance/ui/kpi/monthly/InternalWork.tsx`         |
 | Contested KPI score          | accepted → success · open → warning · rejected → destructive                                                        | `STATUS`, `performance/ui/kpi/monthly/Disputes.tsx`            |
 | Review cycle                 | scheduled → info · running → success · ended / closed → secondary                                                   | `CycleStatusBadge`                                             |
 | Attendance / dates           | today → info, otherwise secondary                                                                                   | `attendance/components/AttendanceHistoryList.tsx`              |

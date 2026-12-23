@@ -24,7 +24,13 @@ export const EMAIL_GROUPS = {
   finance: ["invoice_due", "invoice_paid"],
   calendar: ["calendar_event", "one_on_one"],
   santuy: ["santuy_presenter", "santuy_today", "santuy_change"],
-  performance: ["review_cycle", "review_summary", "kpi_scored", "kpi_dispute"],
+  performance: [
+    "review_cycle",
+    "review_summary",
+    "kpi_scored",
+    "kpi_dispute",
+    "kpi_brief",
+  ],
   announcements: ["announcement_urgent"],
   // Email only: Monday's summary of the week (lib/jobs/weekly-digest.ts).
   digest: ["weekly_digest"],

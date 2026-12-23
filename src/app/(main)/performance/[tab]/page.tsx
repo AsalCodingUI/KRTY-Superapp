@@ -3,7 +3,14 @@ import PerformanceRoute from "../page"
 
 export const dynamic = "force-dynamic"
 
-const TABS = ["days", "work", "360-review", "one-on-one", "competency-library"]
+const TABS = [
+  "days",
+  "work",
+  "internal",
+  "360-review",
+  "one-on-one",
+  "competency-library",
+]
 
 export default async function PerformanceTabRoute({
   params,

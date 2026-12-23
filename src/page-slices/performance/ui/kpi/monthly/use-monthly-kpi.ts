@@ -19,8 +19,12 @@ export function useRefreshMonthlyKpi() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all(
-      ["kpi-monthly", "kpi-monthly-team", "kpi-days", "kpi-work"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
+      [
+        "kpi-monthly",
+        "kpi-monthly-team",
+        "kpi-days",
+        "kpi-work",
+        "kpi-internal",
+      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
     )
 }

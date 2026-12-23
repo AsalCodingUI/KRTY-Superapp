@@ -21,11 +21,13 @@ import { useT } from "@/shared/i18n/client"
 import { RiAddLine, RiFileTextLine } from "@/shared/ui/lucide-icons"
 import { useQuery } from "@tanstack/react-query"
 import dynamic from "next/dynamic"
+import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import * as React from "react"
 import { ListColumns } from "../../list"
 import { performanceRead } from "../../read"
 import { useKpiFormat } from "./format"
+import { briefHref } from "./InternalWork"
 import { RubricChip } from "./RubricChip"
 import { useRefreshMonthlyKpi } from "./use-monthly-kpi"
 
@@ -49,15 +51,25 @@ const GRID = {
 function RowTitle({
   title,
   secondary,
+  href,
   onOpen,
 }: {
   title: string
+  href?: string
   secondary: React.ReactNode
   onOpen?: () => void
 }) {
   return (
     <div className="flex min-w-0 flex-col items-start">
-      {onOpen ? (
+      {href ? (
+        <Link
+          href={href}
+          prefetch={false}
+          className="text-foreground max-w-full truncate outline-none after:absolute after:inset-0 focus-visible:underline"
+        >
+          {title}
+        </Link>
+      ) : onOpen ? (
         <button
           type="button"
           onClick={onOpen}
@@ -78,7 +90,8 @@ function RowTitle({
 /**
  * The month's works scored on the rubric, and the delays the client caused
  * (PMs and stakeholders). Both feed the monthly score: the rubric the
- * quality KPI, the delays "on time".
+ * quality KPI, the delays "on time". Internal works are the KPI board's
+ * scored cards; they open there.
  */
 export function WorkLog({
   scope,
@@ -242,6 +255,14 @@ export function WorkLog({
                     {w.project ??
                       t(w.mode === "project" ? "modeProject" : "modeInternal")}
                   </>
+                }
+                href={
+                  w.task
+                    ? briefHref({
+                        task_id: w.task.id,
+                        project_id: w.task.projectId,
+                      })
+                    : undefined
                 }
                 onOpen={own(w.user_id) ? undefined : () => edit({ review: w })}
               />

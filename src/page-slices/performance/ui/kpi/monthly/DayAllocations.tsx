@@ -224,11 +224,17 @@ export function DayAllocations({
                     name={row.full_name}
                     avatarUrl={row.avatar_url}
                     secondary={
-                      row.published
-                        ? t("monthClosed")
-                        : row.own
-                          ? t("ownDays")
-                          : row.job_title
+                      row.published ? (
+                        t("monthClosed")
+                      ) : row.own ? (
+                        t("ownDays")
+                      ) : row.projects.length > 0 ? (
+                        <span title={row.projects.join(", ")}>
+                          {row.projects.join(", ")}
+                        </span>
+                      ) : (
+                        t("noProjects")
+                      )
                     }
                   />
                   {row.weeks.map((week) => (

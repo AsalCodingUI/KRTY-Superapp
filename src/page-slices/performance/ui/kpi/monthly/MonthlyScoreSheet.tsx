@@ -27,19 +27,25 @@ import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import {
   averageScore,
   bonusesAreValid,
-  hasRubric,
   isRubricKpi,
   KPI_MODES,
   KPI_ROLE_LABELS,
   monthResult,
-  RUBRIC_PASS,
+  quarterOfMonth,
 } from "@/entities/performance/lib/kpi-monthly"
+import {
+  scheduleCount,
+  targetProgress,
+  type InternalBrief,
+} from "@/entities/performance/lib/kpi-internal"
+import { todayJakarta } from "@/entities/performance/lib/kpi-phases"
 import { useT } from "@/shared/i18n/client"
 import * as React from "react"
 import { toast } from "sonner"
 import { BonusFields, type BonusEntry } from "./BonusFields"
 import { CategoryChip } from "./CategoryChip"
 import { useKpiFormat } from "./format"
+import { useTargetText } from "./InternalWork"
 import { ScorePicker } from "./ScorePicker"
 
 /** Same cap as the table (migrations/kpi_monthly.sql). */
@@ -47,11 +53,21 @@ const MAX_NOTE = 2000
 
 type Entry = { score: number | null; note: string }
 
+/** The person's KPI board cards, and their internal days this quarter. */
+type Internal = { briefs: InternalBrief[]; days: number }
+
 /** What the app knows about a KPI this month: the rubric behind the quality
- *  KPI, delays not to count, internal works that passed. */
-function useHint(kpi: MonthKpi, works: WorkReview[], delays: Delay[]) {
+ *  KPI, delays not to count, the quarter's target and the schedule of the
+ *  internal work. */
+function useHint(
+  kpi: MonthKpi,
+  works: WorkReview[],
+  delays: Delay[],
+  internal: Internal,
+) {
   const t = useT("kpi")
   const f = useKpiFormat()
+  const targetText = useTargetText()
   return (item: MonthItem) => {
     const inMode = works.filter((w) => w.mode === item.mode)
     if (isRubricKpi(item)) {
@@ -63,10 +79,25 @@ function useHint(kpi: MonthKpi, works: WorkReview[], delays: Delay[]) {
     }
     if (item.key === "on_time" && delays.length > 0)
       return t("hintDelays", { n: delays.length })
-    if (item.key === "output" && hasRubric(kpi.role))
-      return t("hintPassed", {
-        n: inMode.filter((w) => (w.average ?? 0) >= RUBRIC_PASS).length,
-      })
+    if (item.mode === "internal" && item.key === "output" && kpi.role) {
+      if (internal.days === 0) return t("noTarget")
+      const quarter = quarterOfMonth(kpi.month)
+      return targetProgress(kpi.role, internal.days, internal.briefs, quarter)
+        .map(targetText)
+        .map((p) => [p.label, p.progress].join(" "))
+        .join(", ")
+    }
+    if (item.mode === "internal" && item.key === "schedule") {
+      const { onTime, total } = scheduleCount(
+        internal.briefs,
+        `${kpi.month}-01`,
+        `${kpi.month}-31`,
+        todayJakarta(),
+      )
+      return total === 0
+        ? t("hintScheduleNone")
+        : t("hintSchedule", { n: onTime, total })
+    }
     return null
   }
 }
@@ -85,6 +116,7 @@ export function MonthlyScoreSheet({
   kpi,
   works,
   delays,
+  internal,
   onSaved,
 }: {
   open: boolean
@@ -94,6 +126,7 @@ export function MonthlyScoreSheet({
   /** The month's own. */
   works: WorkReview[]
   delays: Delay[]
+  internal: Internal
   onSaved: () => Promise<unknown>
 }) {
   const t = useT("kpi")
@@ -107,7 +140,7 @@ export function MonthlyScoreSheet({
   const [attitude, setAttitude] = React.useState(kpi.attitude)
   const [attitudeNote, setAttitudeNote] = React.useState(kpi.attitudeNote ?? "")
   const [bonuses, setBonuses] = React.useState<BonusEntry[]>(kpi.bonuses)
-  const hintOf = useHint(kpi, works, delays)
+  const hintOf = useHint(kpi, works, delays, internal)
   const [dirty, setDirty] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [confirmClose, setConfirmClose] = React.useState(false)

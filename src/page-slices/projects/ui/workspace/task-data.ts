@@ -8,21 +8,73 @@ import { useT } from "@/shared/i18n/client"
 import type { Database } from "@/shared/types/database.types"
 import { pick, registerUndo, rowsUndo, UndoStale } from "@/shared/undo"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { keys, supabase, type TaskRow } from "./data"
 
 /**
- * Board data for project tasks: the four columns, ordering, optimistic
+ * Board data for project tasks: the columns, ordering, optimistic
  * writes, and the comment threads. `done` follows `status` in the database
  * (trigger in migrations/project_tasks_board.sql); the cache mirrors that
  * so the UI doesn't wait for a refetch.
  */
 
-export const TASK_STATUSES = ["todo", "in_progress", "review", "done"] as const
+export const TASK_STATUSES = [
+  "todo",
+  "in_progress",
+  "paused",
+  "review",
+  "done",
+] as const
 export type TaskStatus = (typeof TASK_STATUSES)[number]
+
+/** The statuses a task can have: "paused" only exists for the cards (not
+ *  their subtasks) of the KPI board. */
+export function taskStatuses(pausable: boolean): readonly TaskStatus[] {
+  return pausable ? TASK_STATUSES : TASK_STATUSES.filter((s) => s !== "paused")
+}
+
+/** The project whose board feeds the internal KPI ("Side Task"), when the
+ *  viewer is on it (migrations/kpi_internal_work.sql). */
+export function useKpiBoardId() {
+  const { data } = useQuery({
+    queryKey: KPI_BOARD_KEY,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const { data } = await supabase()
+        .from("projects")
+        .select("id")
+        .eq("kpi_board", true)
+        .maybeSingle()
+      return data?.id ?? null
+    },
+  })
+  return data ?? null
+}
+export const KPI_BOARD_KEY = ["kpi-board"] as const
+
+export const isKpiCard = (task: TaskRow, boardId: string | null) =>
+  boardId !== null && task.project_id === boardId && !task.parent_id
+
+type WriteError = { code?: string; hint?: string | null }
+
+/** Why the database refused a change to a task (a "projects" key). */
+export function taskErrorKey(error: WriteError | null | undefined) {
+  if (error?.hint === "kpi_permission") return "errKpiPermission"
+  if (error?.hint === "kpi_source") return "errKpiSource"
+  if (error?.code === "22023") return "errPausedOnly"
+  return "errSaveTask"
+}
+
+/** Scored cards on the KPI board stay unless a stakeholder deletes them. */
+export const deleteErrorKey = (error: unknown) =>
+  (error as WriteError | null)?.code === "42501"
+    ? "errDeleteScored"
+    : "errDeleteTask"
 
 export const STATUS_LABEL = {
   todo: "taskStatusTodo",
   in_progress: "taskStatusInProgress",
+  paused: "taskStatusPaused",
   review: "taskStatusReview",
   done: "taskStatusDone",
 } as const
@@ -305,8 +357,9 @@ export function registerDuplicateUndo({
  * Writes to tasks that show up at once: the cache is patched first, the
  * row saved, and the list refetched either way (rolled back on failure).
  */
-export function useTaskWriter(projectId: string, onError: () => void) {
+export function useTaskWriter(projectId: string) {
   const queryClient = useQueryClient()
+  const t = useT("projects")
   const tu = useT("undo")
   const key = keys.tasks(projectId)
 
@@ -331,10 +384,10 @@ export function useTaskWriter(projectId: string, onError: () => void) {
         supabase().from("project_tasks").update(patch).eq("id", id),
       ),
     )
-    const failed = results.some((r) => r.error)
+    const failed = results.find((r) => r.error)?.error
     if (failed) {
       queryClient.setQueryData(key, before)
-      onError()
+      toast.error(t(taskErrorKey(failed)))
     }
     markLocalWrite("project_tasks", ids, [key])
     queryClient.invalidateQueries({ queryKey: key })

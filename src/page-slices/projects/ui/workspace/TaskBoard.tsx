@@ -64,6 +64,7 @@ import {
   TASK_STATUSES,
   byPosition,
   statusOf,
+  taskStatuses,
   type TaskStatus,
 } from "./task-data"
 import { dueLabel } from "./task-utils"
@@ -86,11 +87,12 @@ const DROP_ANIMATION: DropAnimation = {
 const STATUS_ICON: Record<TaskStatus, ProjectStatus> = {
   todo: "Planned",
   in_progress: "Active",
+  paused: "Paused",
   review: "Review",
   done: "Completed",
 }
 
-/** Same icons as the projects board (dashed, half, open ring, check). */
+/** Same icons as the projects board (dashed, half, bars, open ring, check). */
 export function StatusDot({
   status,
   className,
@@ -104,7 +106,13 @@ export function StatusDot({
 }
 
 function group(tasks: TaskRow[]): Columns {
-  const cols: Columns = { todo: [], in_progress: [], review: [], done: [] }
+  const cols: Columns = {
+    todo: [],
+    in_progress: [],
+    paused: [],
+    review: [],
+    done: [],
+  }
   for (const task of [...tasks].sort(byPosition))
     cols[statusOf(task)].push(task.id)
   return cols
@@ -116,7 +124,7 @@ function columnOf(cols: Columns, id: string): TaskStatus | null {
 }
 
 /**
- * Trello-style board: four columns, cards dragged between and within them.
+ * Trello-style board: a column per status, cards dragged between and within them.
  * While dragging, the order lives here; on drop the parent saves it and the
  * override stays until the (optimistically patched) task list catches up.
  */
@@ -131,6 +139,7 @@ export function TaskBoard({
   onCreate,
   projectOf,
   wrapCard,
+  pausable = false,
 }: {
   /** Top-level tasks only (already filtered). */
   tasks: TaskRow[]
@@ -150,6 +159,8 @@ export function TaskBoard({
   /** Right-click menu: wraps each card (the focusable element that takes
    *  the data-* props), e.g. in a <TaskContextTarget>. */
   wrapCard?: (task: TaskRow, card: Card) => ReactElement
+  /** With the "paused" column (the KPI board). */
+  pausable?: boolean
 }) {
   const base = useMemo(() => group(tasks), [tasks])
   const [override, setOverride] = useState<Columns | null>(null)
@@ -301,7 +312,7 @@ export function TaskBoard({
       }}
     >
       <div className="flex gap-3 overflow-x-auto pt-4 pb-6">
-        {TASK_STATUSES.map((status) => (
+        {taskStatuses(pausable || cols.paused.length > 0).map((status) => (
           <Column
             key={status}
             status={status}

@@ -46,6 +46,7 @@ import { quarterShort } from "../period"
 import { CategoryChip, TrialBadge } from "./CategoryChip"
 import { DisputeButton, DisputesCard } from "./Disputes"
 import { useKpiFormat } from "./format"
+import { briefHref, InternalCard, internalDaysIn } from "./InternalWork"
 import { RubricChip } from "./RubricChip"
 import { useMonthlyKpi, useRefreshMonthlyKpi } from "./use-monthly-kpi"
 
@@ -192,9 +193,12 @@ export function MonthlyKpiView({
       <div
         className={cn(
           "grid grid-cols-1 gap-4",
-          month.bonuses.length > 0 && "lg:grid-cols-2",
+          (month.role || month.bonuses.length > 0) && "lg:grid-cols-2",
         )}
       >
+        {month.role && (
+          <InternalCard kpi={kpi} month={month.month} role={month.role} />
+        )}
         <WorkCard works={works} delays={delays} />
         {month.bonuses.length > 0 && (
           <HomeCard title={t("bonus")}>
@@ -275,7 +279,18 @@ function WorkCard({ works, delays }: { works: WorkReview[]; delays: Delay[] }) {
             <HomeRow
               key={w.id}
               title={
-                w.link ? (
+                w.task ? (
+                  <Link
+                    href={briefHref({
+                      task_id: w.task.id,
+                      project_id: w.task.projectId,
+                    })}
+                    prefetch={false}
+                    className="underline-offset-2 hover:underline"
+                  >
+                    {w.title}
+                  </Link>
+                ) : w.link ? (
                   <a
                     href={w.link}
                     target="_blank"
@@ -633,6 +648,10 @@ function StaffActions({
           onOpenChange={(open) => setForm((p) => ({ ...p, open }))}
           person={kpi.employee}
           kpi={month}
+          internal={{
+            briefs: kpi.briefs,
+            days: internalDaysIn(kpi, quarterOfMonth(month.month)),
+          }}
           works={works}
           delays={delays}
           onSaved={refresh}
