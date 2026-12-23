@@ -1,5 +1,10 @@
 "use client"
 
+import type {
+  Delay,
+  Dispute,
+  WorkReview,
+} from "@/app/(main)/performance/actions/kpi-inputs-actions"
 import {
   publishMonthlyScore,
   withdrawMonthlyScore,
@@ -26,6 +31,7 @@ import {
   quarterOfMonth,
   type KpiMode,
 } from "@/entities/performance/lib/kpi-monthly"
+import { todayJakarta } from "@/entities/performance/lib/kpi-phases"
 import { cn } from "@/lib/utils"
 import { useT } from "@/shared/i18n/client"
 import { RiErrorWarningLine } from "@/shared/ui/lucide-icons"
@@ -39,9 +45,15 @@ import { My360Actions, Their360Actions } from "../../review/MyReview"
 import { ScoreGauge } from "../MyKpiView"
 import { quarterShort } from "../period"
 import { CategoryChip, TrialBadge } from "./CategoryChip"
+import { DisputeButton, DisputesCard } from "./Disputes"
 import { useKpiFormat } from "./format"
+import { RubricChip } from "./RubricChip"
 import { useMonthlyKpi, useRefreshMonthlyKpi } from "./use-monthly-kpi"
 
+const SelfScoreSheet = dynamic(
+  () => import("./SelfScoreSheet").then((m) => m.SelfScoreSheet),
+  { loading: () => null },
+)
 const MonthlyScoreSheet = dynamic(
   () => import("./MonthlyScoreSheet").then((m) => m.MonthlyScoreSheet),
   { loading: () => null },
@@ -79,6 +91,7 @@ export function MonthlyKpiView({
   const params = useSearchParams()
   const staff = variant === "stakeholder"
   const { data, isLoading, refetch } = useMonthlyKpi(userId, scope)
+  const refresh = useRefreshMonthlyKpi()
 
   if (isLoading)
     return (
@@ -111,6 +124,11 @@ export function MonthlyKpiView({
     router.replace(`${pathname}?${next}`, { scroll: false })
   }
 
+  const inMonth = (day: string) => day.startsWith(month.month)
+  const works = kpi.works.filter((w) => inMonth(w.reviewed_on))
+  const delays = kpi.delays.filter((d) => inMonth(d.due_on))
+  const disputes = kpi.disputes.filter((d) => d.month === month.month)
+
   return (
     <div className="flex flex-col gap-4">
       <SegmentedControl
@@ -123,7 +141,21 @@ export function MonthlyKpiView({
           disabled: !m.started,
         }))}
       />
-      <Hero kpi={kpi} month={month} staff={staff} name={name} />
+      <Hero
+        kpi={kpi}
+        month={month}
+        staff={staff}
+        name={name}
+        works={works}
+        delays={delays}
+        disputes={disputes}
+      />
+      <DisputesCard
+        disputes={disputes}
+        staff={staff}
+        name={name}
+        onSaved={refresh}
+      />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {KPI_MODES.map((mode) => (
           <ModeCard key={mode} mode={mode} month={month} />
@@ -156,21 +188,120 @@ export function MonthlyKpiView({
           subject={staff ? { id: userId, name } : undefined}
         />
       </div>
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-4",
+          month.bonuses.length > 0 && "lg:grid-cols-2",
+        )}
+      >
+        <WorkCard works={works} delays={delays} />
+        {month.bonuses.length > 0 && (
+          <HomeCard title={t("bonus")}>
+            <div className="flex flex-col">
+              {month.bonuses.map((b, i) => (
+                <HomeRow
+                  key={i}
+                  title={<span className="whitespace-normal">{b.reason}</span>}
+                  trailing={t("bonusPoints", { n: b.points })}
+                />
+              ))}
+            </div>
+          </HomeCard>
+        )}
+      </div>
     </div>
   )
 }
 
-/** The month's score, where it comes from, and (stakeholders) what's next. */
+/** The works reviewed and the delays not to count, behind the score. */
+function WorkCard({ works, delays }: { works: WorkReview[]; delays: Delay[] }) {
+  const t = useT("kpi")
+  const f = useKpiFormat()
+  return (
+    <HomeCard title={t("worksCard")}>
+      {works.length + delays.length === 0 ? (
+        <HomeEmpty>{t("worksCardEmpty")}</HomeEmpty>
+      ) : (
+        <div className="flex flex-col">
+          {works.map((w) => (
+            <HomeRow
+              key={w.id}
+              title={
+                w.link ? (
+                  <a
+                    href={w.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="underline-offset-2 hover:underline"
+                  >
+                    {w.title}
+                  </a>
+                ) : (
+                  w.title
+                )
+              }
+              subtitle={
+                <span className="whitespace-normal">
+                  {[
+                    w.project ??
+                      t(w.mode === "project" ? "modeProject" : "modeInternal"),
+                    f.dateShort(w.reviewed_on),
+                  ].join(" · ")}
+                  {w.note && (
+                    <span className="text-foreground block pt-0.5">
+                      {w.note}
+                    </span>
+                  )}
+                </span>
+              }
+              trailing={
+                <>
+                  {w.average !== null && <span>{f.rubric(w.average)}</span>}
+                  <RubricChip average={w.average} />
+                </>
+              }
+            />
+          ))}
+          {delays.map((d) => (
+            <HomeRow
+              key={d.id}
+              title={d.title}
+              subtitle={
+                <span className="whitespace-normal">
+                  {[d.project, d.reason].filter(Boolean).join(" · ")}
+                </span>
+              }
+              trailing={
+                <span className="text-muted-foreground text-meta">
+                  {t("delayRow", { n: d.days })}
+                </span>
+              }
+            />
+          ))}
+        </div>
+      )}
+    </HomeCard>
+  )
+}
+
+/** The month's score, where it comes from, and what's next. */
 function Hero({
   kpi,
   month,
   staff,
   name,
+  works,
+  delays,
+  disputes,
 }: {
   kpi: MonthlyKpi
   month: MonthKpi
   staff: boolean
   name: string
+  /** The month's own. */
+  works: WorkReview[]
+  delays: Delay[]
+  disputes: Dispute[]
 }) {
   const t = useT("kpi")
   const f = useKpiFormat()
@@ -182,6 +313,8 @@ function Hero({
   const average = averageScore(done.map((m) => m.result.final))
   const ready = final !== null && month.weeksMissing === 0
 
+  const bonus = month.bonuses.reduce((sum, b) => sum + b.points, 0)
+
   const figures = [
     { label: t("workResult"), value: work === null ? null : f.work(work) },
     {
@@ -190,6 +323,9 @@ function Hero({
     },
     { label: t("projectDays"), value: f.days(month.projectDays) },
     { label: t("internalDays"), value: f.days(month.internalDays) },
+    ...(bonus > 0
+      ? [{ label: t("bonus"), value: t("bonusPoints", { n: bonus }) }]
+      : []),
   ]
 
   return (
@@ -236,10 +372,15 @@ function Hero({
             })}
           </p>
         )}
+        {!staff && (
+          <OwnActions month={month} label={label} disputes={disputes} />
+        )}
         {staff && (
           <StaffActions
             kpi={kpi}
             month={month}
+            works={works}
+            delays={delays}
             name={name}
             label={label}
             quarter={quarter}
@@ -261,10 +402,65 @@ function Hero({
   )
 }
 
+/** Before the score is out: scoring oneself. After: contesting it. */
+function OwnActions({
+  month,
+  label,
+  disputes,
+}: {
+  month: MonthKpi
+  label: string
+  disputes: Dispute[]
+}) {
+  const t = useT("kpi")
+  const f = useKpiFormat()
+  const refresh = useRefreshMonthlyKpi()
+  const [form, setForm] = React.useState({ open: false, key: 0 })
+
+  if (month.publishedAt) {
+    const contested = disputes.some(
+      (d) =>
+        Date.parse(d.score_published_at) === Date.parse(month.publishedAt!),
+    )
+    if (contested || !month.disputeUntil || todayJakarta() > month.disputeUntil)
+      return null
+    return (
+      <div className="flex flex-col items-start gap-2 pt-1">
+        <p className="text-muted-foreground text-meta">
+          {t("disputeUntil", { date: f.date(month.disputeUntil) })}
+        </p>
+        <DisputeButton month={month.month} label={label} onSaved={refresh} />
+      </div>
+    )
+  }
+  if (!month.role || !month.started) return null
+  return (
+    <div className="pt-2">
+      <Button
+        size="sm"
+        onClick={() => setForm((p) => ({ open: true, key: p.key + 1 }))}
+      >
+        {t(month.items.some((i) => i.self !== null) ? "selfEdit" : "selfFill")}
+      </Button>
+      {form.key > 0 && (
+        <SelfScoreSheet
+          key={form.key}
+          open={form.open}
+          onOpenChange={(open) => setForm((p) => ({ ...p, open }))}
+          kpi={month}
+          onSaved={refresh}
+        />
+      )}
+    </div>
+  )
+}
+
 /** What's still missing, then: score, publish, or withdraw. */
 function StaffActions({
   kpi,
   month,
+  works,
+  delays,
   name,
   label,
   quarter,
@@ -272,6 +468,8 @@ function StaffActions({
 }: {
   kpi: MonthlyKpi
   month: MonthKpi
+  works: WorkReview[]
+  delays: Delay[]
   name: string
   label: string
   quarter: string
@@ -389,6 +587,8 @@ function StaffActions({
           person={kpi.employee}
           kpi={month}
           review360={kpi.review360}
+          works={works}
+          delays={delays}
           quarter={quarter}
           onSaved={refresh}
         />
@@ -455,6 +655,16 @@ function ItemRow({ item, published }: { item: MonthItem; published: boolean }) {
           </span>
           {item.note && (
             <span className="text-foreground block pt-0.5">{item.note}</span>
+          )}
+          {(item.self !== null || item.selfNote) && (
+            <span className="block pt-0.5">
+              {[
+                item.self !== null && t("selfScore", { n: item.self }),
+                item.selfNote,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
           )}
         </span>
       }

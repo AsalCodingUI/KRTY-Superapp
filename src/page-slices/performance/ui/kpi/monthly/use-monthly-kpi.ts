@@ -14,12 +14,12 @@ export function useMonthlyKpi(userId: string, scope: string) {
   })
 }
 
-/** Refreshes everything computed from days and scores. */
+/** Refreshes everything computed from days, scores and reviews. */
 export function useRefreshMonthlyKpi() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all(
-      ["kpi-monthly", "kpi-monthly-team", "kpi-days"].map((key) =>
+      ["kpi-monthly", "kpi-monthly-team", "kpi-days", "kpi-work"].map((key) =>
         queryClient.invalidateQueries({ queryKey: [key] }),
       ),
     )

@@ -189,7 +189,19 @@ export function MonthlyTeamList({ scope }: { scope: string }) {
             }}
           >
             <ListRow className={grid}>
-              <PersonCell name={row.full_name} avatarUrl={row.avatar_url}>
+              <PersonCell
+                name={row.full_name}
+                avatarUrl={row.avatar_url}
+                secondary={
+                  row.disputes.length > 0 ? (
+                    <span className="text-warning-ink">
+                      {t("disputeMark", {
+                        months: row.disputes.map(f.monthShort).join(", "),
+                      })}
+                    </span>
+                  ) : undefined
+                }
+              >
                 <Link
                   href={hrefOf(row)}
                   prefetch={false}

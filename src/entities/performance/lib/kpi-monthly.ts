@@ -9,6 +9,8 @@
  * - Work = the two modes, weighted by the days worked in each. A mode without
  *   days doesn't count.
  * - Final = 20 x (0.8 x work + 0.2 x attitude) + bonus, capped at 100.
+ * - What the scores are based on: rubric reviews per work, delays caused by
+ *   the client, and the person's own assessment (to compare, never counted).
  * - A quarter is the average of its published months.
  */
 
@@ -142,6 +144,16 @@ export function weightsAreValid(items: { weight: number }[]) {
 
 export const MAX_BONUS = 5
 
+/** Whole points from 1, each with a reason, at most MAX_BONUS together. */
+export function bonusesAreValid(items: { points: number; reason: string }[]) {
+  return (
+    items.every(
+      (b) =>
+        Number.isInteger(b.points) && b.points >= 1 && b.reason.trim() !== "",
+    ) && items.reduce((sum, b) => sum + b.points, 0) <= MAX_BONUS
+  )
+}
+
 /** 1–5, whole numbers only. */
 export function isKpiScore(value: unknown): value is number {
   return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 5
@@ -269,6 +281,83 @@ export function categoryFor(score: number | null) {
     KPI_CATEGORIES.find((c) => shown >= c.min) ??
     KPI_CATEGORIES[KPI_CATEGORIES.length - 1]
   )
+}
+
+// --- rubric -----------------------------------------------------------------------
+
+/** What a work is judged on. Column names of kpi_rubric_reviews; the weights
+ *  are also in its `average` (migrations/kpi_monthly_inputs.sql). */
+export const RUBRIC_CRITERIA = [
+  { key: "c_brief", weight: 25, label: "rBrief", hint: "rBriefHint" },
+  { key: "c_visual", weight: 25, label: "rVisual", hint: "rVisualHint" },
+  {
+    key: "c_consistent",
+    weight: 20,
+    label: "rConsistent",
+    hint: "rConsistentHint",
+  },
+  { key: "c_ready", weight: 15, label: "rReady", hint: "rReadyHint" },
+  { key: "c_explain", weight: 15, label: "rExplain", hint: "rExplainHint" },
+] as const satisfies {
+  key: string
+  weight: number
+  label: KpiKey
+  hint: KpiKey
+}[]
+export type RubricCriterion = (typeof RUBRIC_CRITERIA)[number]["key"]
+export type RubricScores = Record<RubricCriterion, number | null>
+
+/** The criterion a project manager scores; stakeholders score all five. */
+export const PM_CRITERION: RubricCriterion = "c_ready"
+
+/** From here a work may go to the client or be published. */
+export const RUBRIC_PASS = 4
+
+/** Roles whose work is judged with the rubric. */
+export const hasRubric = (role: KpiRole | null) =>
+  role !== null && role !== "pm"
+
+/** Weighted 1–5; null until all five are scored. */
+export function rubricAverage(scores: RubricScores) {
+  let sum = 0
+  for (const c of RUBRIC_CRITERIA) {
+    const score = scores[c.key]
+    if (score === null) return null
+    sum += score * c.weight
+  }
+  return sum / 100
+}
+
+/** The rubric's KPI in each mode, where the role has one. */
+export function isRubricKpi(item: { mode: KpiMode; key: string }) {
+  return item.mode === "project"
+    ? item.key === "quality" || item.key === "build_accuracy"
+    : item.key === "output_quality"
+}
+
+// --- contesting a score -------------------------------------------------------------
+
+/** Working days after publishing in which a score can be contested. */
+export const DISPUTE_DAYS = 5
+
+/** "2027-02-28", 1 → "2027-03-01" */
+export function shiftDay(day: string, by: number) {
+  return new Date(Date.parse(day) + by * 86_400_000).toISOString().slice(0, 10)
+}
+
+/** The date `count` working days after `from` (which doesn't count). */
+export function addWorkingDays(
+  from: string,
+  count: number,
+  holidays: ReadonlySet<string>,
+) {
+  let day = from
+  for (let left = count; left > 0; ) {
+    day = shiftDay(day, 1)
+    const weekday = new Date(day).getUTCDay()
+    if (weekday !== 0 && weekday !== 6 && !holidays.has(day)) left -= 1
+  }
+  return day
 }
 
 // --- periods ----------------------------------------------------------------------
