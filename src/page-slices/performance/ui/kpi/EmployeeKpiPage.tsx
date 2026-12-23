@@ -6,6 +6,8 @@ import { QuarterFilter } from "@/components/quarter-filter"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useT } from "@/shared/i18n/client"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { usesMonthlyKpi } from "@/entities/performance/lib/kpi-monthly"
+import { MonthlyKpiView } from "./monthly/MonthlyKpiView"
 import { MyKpiView } from "./MyKpiView"
 import { normalizePeriod, periodYears } from "./period"
 import { ProjectKpiSheet, projectSheetHref } from "./ProjectKpiSheet"
@@ -37,9 +39,11 @@ export function EmployeeKpiPage({
     { label: employee.full_name || t("employee") },
   ])
 
+  const name = employee.full_name?.split(" ")[0] || t("employee")
   const setPeriod = (value: string) => {
     const params = new URLSearchParams(searchParams.toString())
     params.set("period", value)
+    params.delete("month")
     router.replace(`${pathname}?${params.toString()}`, { scroll: false })
   }
 
@@ -68,19 +72,28 @@ export function EmployeeKpiPage({
           </>
         }
       />
-      <MyKpiView
-        variant="stakeholder"
-        userId={employee.id}
-        name={employee.full_name?.split(" ")[0] || t("employee")}
-        scope={period}
-        hrefFor={(p) =>
-          projectSheetHref(
-            pathname,
-            { period },
-            { id: p.projectId, name: p.name },
-          )
-        }
-      />
+      {usesMonthlyKpi(period) ? (
+        <MonthlyKpiView
+          variant="stakeholder"
+          userId={employee.id}
+          name={name}
+          scope={period}
+        />
+      ) : (
+        <MyKpiView
+          variant="stakeholder"
+          userId={employee.id}
+          name={name}
+          scope={period}
+          hrefFor={(p) =>
+            projectSheetHref(
+              pathname,
+              { period },
+              { id: p.projectId, name: p.name },
+            )
+          }
+        />
+      )}
       <ProjectKpiSheet defaultMember={employee.id} />
     </div>
   )

@@ -1059,6 +1059,7 @@ export type Database = {
           id: string
           is_super_admin: boolean | null
           job_title: Database["public"]["Enums"]["job_title"]
+          kpi_role: string | null
           krt_id: string
           manager_id: string | null
           monthly_salary: number | null
@@ -1077,6 +1078,7 @@ export type Database = {
           id: string
           is_super_admin?: boolean | null
           job_title?: Database["public"]["Enums"]["job_title"]
+          kpi_role?: string | null
           krt_id?: string
           manager_id?: string | null
           monthly_salary?: number | null
@@ -1095,6 +1097,7 @@ export type Database = {
           id?: string
           is_super_admin?: boolean | null
           job_title?: Database["public"]["Enums"]["job_title"]
+          kpi_role?: string | null
           krt_id?: string
           manager_id?: string | null
           monthly_salary?: number | null
@@ -1198,6 +1201,105 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      kpi_day_allocations: {
+        Row: {
+          user_id: string
+          week_start: string
+          month: string
+          project_days: number
+          internal_days: number
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          week_start: string
+          month: string
+          project_days: number
+          internal_days: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          week_start?: string
+          month?: string
+          project_days?: number
+          internal_days?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kpi_month_reviews: {
+        Row: {
+          user_id: string
+          month: string
+          kpi_role: string
+          attitude_score: number | null
+          attitude_note: string | null
+          final_score: number | null
+          published_at: string | null
+          published_by: string | null
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          month: string
+          kpi_role: string
+          attitude_score?: number | null
+          attitude_note?: string | null
+          final_score?: number | null
+          published_at?: string | null
+          published_by?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          month?: string
+          kpi_role?: string
+          attitude_score?: number | null
+          attitude_note?: string | null
+          final_score?: number | null
+          published_at?: string | null
+          published_by?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kpi_month_scores: {
+        Row: {
+          user_id: string
+          month: string
+          mode: string
+          kpi_key: string
+          weight: number
+          score: number | null
+          note: string | null
+        }
+        Insert: {
+          user_id: string
+          month: string
+          mode: string
+          kpi_key: string
+          weight: number
+          score?: number | null
+          note?: string | null
+        }
+        Update: {
+          user_id?: string
+          month?: string
+          mode?: string
+          kpi_key?: string
+          weight?: number
+          score?: number | null
+          note?: string | null
+        }
+        Relationships: []
       }
       kpi_period_locks: {
         Row: {
@@ -2295,6 +2397,21 @@ export type Database = {
           score_initiative: number
           score_leadership: number
         }[]
+      }
+      kpi_published_users: {
+        Args: { p_month: string }
+        Returns: string[]
+      }
+      save_kpi_month: {
+        Args: {
+          p_user_id: string
+          p_month: string
+          p_role: string
+          p_attitude: number | null
+          p_attitude_note: string | null
+          p_scores: Json
+        }
+        Returns: undefined
       }
       save_phase_overrides: {
         Args: { p_assignment_id: string; p_overrides: Json }

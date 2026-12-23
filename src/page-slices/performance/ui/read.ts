@@ -5,6 +5,11 @@ import type {
   getTeamKpi,
 } from "@/app/(main)/performance/actions/kpi-actions"
 import type {
+  getDayAllocations,
+  getMonthlyKpi,
+  getMonthlyTeam,
+} from "@/app/(main)/performance/actions/kpi-monthly-actions"
+import type {
   getMyReview,
   getMyReviewOf,
   getReviewMonitoring,
@@ -39,6 +44,12 @@ export const performanceRead = {
     read<Out<typeof getTeamKpi>>("kpi-team", { scope }),
   periodLock: (period: string) =>
     read<Out<typeof getPeriodLock>>("kpi-lock", { period }),
+  monthlyKpi: (userId: string, scope: string) =>
+    read<Out<typeof getMonthlyKpi>>("kpi-monthly", { userId, scope }),
+  monthlyTeam: (scope: string) =>
+    read<Out<typeof getMonthlyTeam>>("kpi-monthly-team", { scope }),
+  dayAllocations: (month: string) =>
+    read<Out<typeof getDayAllocations>>("kpi-days", { month }),
   myReview: (quarter: string) =>
     read<Out<typeof getMyReview>>("my-review", { quarter }),
   myReviewOf: (cycleId: string, revieweeId: string) =>

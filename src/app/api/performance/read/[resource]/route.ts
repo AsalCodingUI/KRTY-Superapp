@@ -5,6 +5,11 @@ import {
   getTeamKpi,
 } from "@/app/(main)/performance/actions/kpi-actions"
 import {
+  getDayAllocations,
+  getMonthlyKpi,
+  getMonthlyTeam,
+} from "@/app/(main)/performance/actions/kpi-monthly-actions"
+import {
   getMyReview,
   getMyReviewOf,
   getReviewMonitoring,
@@ -23,6 +28,10 @@ const readers = {
   kpi: (q) => getEmployeeKpi(q("userId"), q("scope")),
   "kpi-team": (q) => getTeamKpi(q("scope")),
   "kpi-lock": (q) => getPeriodLock(q("period")),
+  // The monthly KPI, from January 2027.
+  "kpi-monthly": (q) => getMonthlyKpi(q("userId"), q("scope")),
+  "kpi-monthly-team": (q) => getMonthlyTeam(q("scope")),
+  "kpi-days": (q) => getDayAllocations(q("month")),
   "my-review": (q) => getMyReview(q("quarter")),
   "my-review-of": (q) => getMyReviewOf(q("cycleId"), q("revieweeId")),
   "review-status-for": (q) => getReviewStatusFor(q("userId"), q("quarter")),

@@ -1,5 +1,11 @@
 "use client"
 
+import {
+  isKpiRole,
+  KPI_ROLE_LABELS,
+  KPI_ROLES,
+  kpiRoleOf,
+} from "@/entities/performance/lib/kpi-monthly"
 import { PageHeader } from "@/components/page-header"
 import { StatStrip } from "@/components/stat-strip"
 import { DateField } from "@/components/date-field"
@@ -88,6 +94,7 @@ type Profile = Pick<
   | "is_super_admin"
   | "avatar_url"
   | "hourly_rate"
+  | "kpi_role"
   | "team_id"
   | "join_date"
   | "employment_type"
@@ -113,7 +120,7 @@ const LEVEL_LABEL_KEYS = {
 } as const satisfies Record<AccessLevel, MessageKey<"settings">>
 
 const PROFILE_COLUMNS =
-  "id, full_name, email, role, job_title, is_super_admin, avatar_url, team_id, join_date, employment_type"
+  "id, full_name, email, role, job_title, is_super_admin, avatar_url, team_id, join_date, employment_type, kpi_role"
 
 function useMembersData() {
   return useQuery({
@@ -242,6 +249,7 @@ export function MembersAccessSettings({
         | "is_super_admin"
         | "join_date"
         | "employment_type"
+        | "kpi_role"
       >
     >,
   ) => {
@@ -732,6 +740,34 @@ export function MembersAccessSettings({
                     </SelectContent>
                   </Select>
                 </Row>
+                {selected.role === "employee" && (
+                  <Row label={t("kpiRole")} hint={t("kpiRoleHint")}>
+                    <Select
+                      value={kpiRoleOf(selected)}
+                      onValueChange={(v) =>
+                        v && updateProfile(selected.id, { kpi_role: v })
+                      }
+                      disabled={savingKey === `${selected.id}:kpi_role`}
+                    >
+                      <SelectTrigger className="w-44">
+                        <SelectValue placeholder={t("selectKpiRole")}>
+                          {(v: string | null) =>
+                            isKpiRole(v)
+                              ? KPI_ROLE_LABELS[v]
+                              : t("selectKpiRole")
+                          }
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        {KPI_ROLES.map((role) => (
+                          <SelectItem key={role} value={role}>
+                            {KPI_ROLE_LABELS[role]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Row>
+                )}
                 <Row label={t("colTeam")}>
                   <Select
                     value={selected.team_id ?? NO_TEAM}

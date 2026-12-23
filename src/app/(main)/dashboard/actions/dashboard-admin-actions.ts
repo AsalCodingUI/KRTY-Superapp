@@ -11,6 +11,17 @@ import {
   getLatestTeamKpi,
   type TeamKpiRow,
 } from "@/app/(main)/performance/actions/kpi-actions"
+import {
+  getLatestMonthlyTeam,
+  type MonthlyTeamRow,
+} from "@/app/(main)/performance/actions/kpi-monthly-actions"
+import {
+  averageScore,
+  categoryFor,
+  KPI_CATEGORIES,
+  LAST_OLD_KPI_QUARTER,
+  usesMonthlyKpi,
+} from "@/entities/performance/lib/kpi-monthly"
 import { getDashboardReviewStats } from "@/entities/performance/api"
 import type { LeaveRequestWithProfile } from "@/entities/leave/model/types"
 import { getCurrentQuarter } from "@/shared/lib/date/quarter"
@@ -29,6 +40,22 @@ export type AdminDashboardData = {
     /** Quarter the team KPI figures are from (the latest with scores). */
     performanceQuarter: string
   }
+  /** The monthly KPI's figures, from 2027 once a score is published; then
+   *  the team card shows these instead of the old score's. */
+  monthlyKpi: {
+    quarter: string
+    average: number
+    /** People per category, in KPI_CATEGORIES order. */
+    counts: number[]
+    /** Below target, lowest first. */
+    attention: {
+      id: string
+      name: string | null
+      avatar: string | null
+      jobTitle: string | null
+      score: number
+    }[]
+  } | null
   performanceDistribution: {
     outstanding: number
     aboveExpectation: number
@@ -138,12 +165,18 @@ export async function getAdminDashboardData(viewer?: {
     const currentQuarter = getCurrentQuarter()
 
     // Parallel fetch all data using dedicated entity functions
-    const [dailyAttendanceStats, leaveStats, reviewStats, kpi, tl] =
+    const [dailyAttendanceStats, leaveStats, reviewStats, kpi, monthly, tl] =
       await Promise.all([
         getDailyStats(todayStr),
         getLeaveDashboardStats(),
         getDashboardReviewStats(currentQuarter),
-        getLatestTeamKpi(currentQuarter),
+        // The old score stops at 2026-Q4.
+        getLatestTeamKpi(
+          usesMonthlyKpi(currentQuarter)
+            ? LAST_OLD_KPI_QUARTER
+            : currentQuarter,
+        ),
+        getLatestMonthlyTeam(currentQuarter),
         getT("leave"),
       ])
     const performanceStats = {
@@ -244,6 +277,7 @@ export async function getAdminDashboardData(viewer?: {
         avgTeamPerformance: performanceStats.avgTeamPerformance,
         performanceQuarter: kpi.quarter,
       },
+      monthlyKpi: monthly && summarizeMonthlyKpi(monthly),
       performanceDistribution: performanceStats.distribution,
       pendingReviewsList: performanceStats.pendingReviewsList,
       pendingLeaveApprovals: pendingLeaveApprovalsFormatted,
@@ -263,6 +297,39 @@ export async function getAdminDashboardData(viewer?: {
   } catch (error) {
     console.error("Error fetching admin dashboard data:", error)
     return { success: false, error: t("errorFetchFailed") }
+  }
+}
+
+/** The team card's figures from the published monthly scores. */
+function summarizeMonthlyKpi({
+  quarter,
+  rows,
+}: {
+  quarter: string
+  rows: MonthlyTeamRow[]
+}): AdminDashboardData["monthlyKpi"] {
+  const scored = rows
+    .flatMap((r) => (r.average === null ? [] : [{ ...r, score: r.average }]))
+    .sort((a, b) => a.score - b.score)
+  const average = averageScore(scored.map((r) => r.score))
+  if (average === null) return null
+  return {
+    quarter,
+    average,
+    counts: KPI_CATEGORIES.map(
+      (c) => scored.filter((r) => categoryFor(r.score) === c).length,
+    ),
+    attention: scored
+      .filter((r) =>
+        ["warning", "destructive"].includes(categoryFor(r.score)?.tone ?? ""),
+      )
+      .map((r) => ({
+        id: r.id,
+        name: r.full_name,
+        avatar: r.avatar_url,
+        jobTitle: r.job_title,
+        score: r.score,
+      })),
   }
 }
 

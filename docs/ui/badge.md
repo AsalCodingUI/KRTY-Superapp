@@ -12,6 +12,7 @@ unread dots. Live examples: **/ui** → Badge.
 | Project or task status                   | `ProjectStatusIcon` (glyph), task: `StatusDot`             | `src/page-slices/projects/ui/ProjectStatusIcon.tsx`, `projects/ui/workspace/TaskBoard.tsx` |
 | Contract status                          | `StatusBadge`                                              | `src/page-slices/contracts/ui/parts.tsx`                                                   |
 | KPI rating                               | `RatingChip`                                               | `src/page-slices/performance/ui/kpi/RatingChip.tsx`                                        |
+| Monthly KPI category (from 2027)         | `CategoryChip`                                             | `src/page-slices/performance/ui/kpi/monthly/CategoryChip.tsx`                              |
 | 360 review cycle                         | `CycleStatusBadge`                                         | `src/page-slices/performance/ui/review/cycle-status.tsx`                                   |
 | Contract ending soon                     | `EndingChip` (amber `ListChip`)                            | `contracts/ui/parts.tsx`                                                                   |
 | Count next to a label                    | `<span className="text-tertiary-foreground tabular-nums">` | `ListGroup count`, tab labels                                                              |
@@ -80,6 +81,7 @@ warning 11, success 9, info 6, destructive 4, default 3.
 | Contract                     | acknowledged → success · sent → warning · draft → outline                                                           | `StatusBadge`, `contracts/ui/parts.tsx`                        |
 | Invoice (app)                | Draft → secondary · Sent → info · Partial → warning · Paid → success · Overdue → destructive · Refunded → secondary | `STATUS`, `projects/ui/workspace/ProjectInvoices.tsx`          |
 | KPI rating                   | Exceptional → success · Above → info · Meets → secondary · Below → warning · Needs work → destructive               | `RatingChip` + `entities/performance/lib/kpi.ts`               |
+| Monthly KPI category         | Above target → success · On target → info · Needs improvement → warning · Needs an improvement plan → destructive   | `CategoryChip` + `entities/performance/lib/kpi-monthly.ts`     |
 | Review cycle                 | scheduled → info · running → success · ended / closed → secondary                                                   | `CycleStatusBadge`                                             |
 | Attendance / dates           | today → info, otherwise secondary                                                                                   | `attendance/components/AttendanceHistoryList.tsx`              |
 | Calendar event type          | event colour → variant (`getBadgeVariant`)                                                                          | `widgets/event-calendar/ui/event-dialog.tsx`                   |

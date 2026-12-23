@@ -42,6 +42,10 @@ const id = {
   levelEmployee: "Karyawan",
   levelPm: "PM",
   levelStakeholder: "Stakeholder",
+  kpiRole: "Peran KPI",
+  kpiRoleHint:
+    "KPI mana yang dipakai buat menilai. Ikut jabatan sampai kamu ubah.",
+  selectKpiRole: "Pilih peran",
   selectJobTitle: "Pilih jabatan",
   noTeam: "Tanpa tim",
   status: "Status",
@@ -110,6 +114,10 @@ const en: Record<keyof typeof id, string> = {
   levelEmployee: "Employee",
   levelPm: "PM",
   levelStakeholder: "Stakeholder",
+  kpiRole: "KPI role",
+  kpiRoleHint:
+    "Which KPIs they are scored on. Follows the job title until you change it.",
+  selectKpiRole: "Choose a role",
   selectJobTitle: "Select job title",
   noTeam: "No team",
   status: "Status",
