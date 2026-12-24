@@ -145,7 +145,9 @@ export function MonthlyTeamList({ scope }: { scope: string }) {
               {year ? c.key.slice(5) : f.monthShort(c.key)}
             </span>
           ))}
-          <span className="text-right">{t(year ? "average" : "quarter")}</span>
+          <span className="text-right">
+            {t(year ? "yearScore" : "quarter")}
+          </span>
           <span className="hidden md:block">{t("category")}</span>
           <span />
         </ListColumns>
@@ -254,6 +256,13 @@ export function MonthlyTeamList({ scope }: { scope: string }) {
           </ContextTarget>
         ))}
       </GroupedList>
+      {/* The year's score is what the owner bases the year-end reward on;
+          the reward itself isn't in the app. */}
+      {year && (
+        <p className="text-muted-foreground text-meta mt-3">
+          {t("yearScoreHint")}
+        </p>
+      )}
     </>
   )
 }
