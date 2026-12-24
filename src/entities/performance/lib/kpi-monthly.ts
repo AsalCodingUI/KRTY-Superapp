@@ -8,7 +8,8 @@
  *   others in the same mode.
  * - Work = the two modes, weighted by the days worked in each. A mode without
  *   days doesn't count.
- * - Final = 20 x (0.8 x work + 0.2 x attitude) + bonus, capped at 100.
+ * - Final = 20 x (0.8 x work + 0.2 x attitude) + extra points (at most 5),
+ *   capped at 100. (Tables and code say "bonus"; people read "poin tambahan".)
  * - What the scores are based on: rubric reviews per work, delays caused by
  *   the client, and the person's own assessment (to compare, never counted).
  * - A quarter is 90% the average of its published months and 10% the 360
@@ -269,15 +270,18 @@ export function quarterScore(
 
 export type CategoryTone = "success" | "info" | "warning" | "destructive"
 
-/** Best first. Everything exactly on target (all 3s) is 60, all 4s is 80. */
+/**
+ * Best first: 85 / 70 / 55 (Kretya's decision, 24 Dec 2026). On the 1–5
+ * scale all 3s make 60 and all 4s 80, so "on target" takes mostly 4s.
+ */
 export const KPI_CATEGORIES: {
   min: number
   label: KpiKey
   tone: CategoryTone
 }[] = [
-  { min: 80, label: "catAbove", tone: "success" },
-  { min: 60, label: "catOnTarget", tone: "info" },
-  { min: 45, label: "catBelow", tone: "warning" },
+  { min: 85, label: "catAbove", tone: "success" },
+  { min: 70, label: "catOnTarget", tone: "info" },
+  { min: 55, label: "catBelow", tone: "warning" },
   { min: -Infinity, label: "catPlan", tone: "destructive" },
 ]
 
@@ -379,7 +383,7 @@ export function addWorkingDays(
 export const MONTHLY_KPI_START = "2027-01"
 /** The last quarter on the old score. */
 export const LAST_OLD_KPI_QUARTER = "2026-Q4"
-/** Trial months: scored and shown, not used for bonuses yet. */
+/** Trial months: scored and shown, not used for the year-end reward yet. */
 const TRIAL_MONTHS = ["2027-01", "2027-02", "2027-03"]
 
 export const isTrialMonth = (month: string) => TRIAL_MONTHS.includes(month)

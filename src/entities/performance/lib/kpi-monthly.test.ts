@@ -151,9 +151,10 @@ describe("monthResult", () => {
         attitude: score,
       }).final
     expect(all(3)).toBeCloseTo(60)
-    expect(categoryFor(all(3))?.label).toBe("catOnTarget")
+    // 85 / 70 / 55: all 3s need improvement, all 4s are on target.
+    expect(categoryFor(all(3))?.label).toBe("catBelow")
     expect(all(4)).toBeCloseTo(80)
-    expect(categoryFor(all(4))?.label).toBe("catAbove")
+    expect(categoryFor(all(4))?.label).toBe("catOnTarget")
   })
 
   it("caps the bonus at 5 and the final score at 100", () => {
@@ -188,6 +189,12 @@ describe("averageScore", () => {
     expect(roundScore(averageScore([82, 78.7, 80])!)).toBe(80.2)
   })
 
+  it("makes the year score from Q1 to Q4, the trial quarter included", () => {
+    const quarters = [quarterScore([70, 72, 74], null), 80, 84, 90]
+    expect(averageScore(quarters)).toBeCloseTo((72 + 80 + 84 + 90) / 4)
+    expect(averageScore([78, null, null, null])).toBe(78)
+  })
+
   it("skips months without a score", () => {
     expect(averageScore([80, null, 70])).toBe(75)
     expect(averageScore([null, null, null])).toBeNull()
@@ -196,11 +203,20 @@ describe("averageScore", () => {
 
 describe("categoryFor", () => {
   it("goes by the score as shown", () => {
-    expect(categoryFor(79.96)?.label).toBe("catAbove")
-    expect(categoryFor(79.94)?.label).toBe("catOnTarget")
-    expect(categoryFor(59.9)?.label).toBe("catBelow")
-    expect(categoryFor(45)?.label).toBe("catBelow")
-    expect(categoryFor(44.9)?.label).toBe("catPlan")
+    expect(categoryFor(84.96)?.label).toBe("catAbove")
+    expect(categoryFor(84.94)?.label).toBe("catOnTarget")
+    expect(categoryFor(70)?.label).toBe("catOnTarget")
+    expect(categoryFor(69.9)?.label).toBe("catBelow")
+    expect(categoryFor(55)?.label).toBe("catBelow")
+    expect(categoryFor(54.9)?.label).toBe("catPlan")
+    expect(categoryFor(null)).toBeNull()
+  })
+
+  it("keeps spec test 1 on target, and puts all 3s below it", () => {
+    expect(categoryFor(78.72)?.label).toBe("catOnTarget")
+    expect(categoryFor(60)?.label).toBe("catBelow")
+    expect(categoryFor(80)?.label).toBe("catOnTarget")
+    expect(categoryFor(85)?.label).toBe("catAbove")
     expect(categoryFor(null)).toBeNull()
   })
 })
