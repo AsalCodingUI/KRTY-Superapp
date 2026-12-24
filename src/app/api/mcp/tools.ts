@@ -53,7 +53,8 @@ async function rows<T>(
   return data
 }
 
-const TASK_STATUSES = ["todo", "in_progress", "review", "done"]
+// "paused" only works on the KPI board (Side Task).
+const TASK_STATUSES = ["todo", "in_progress", "paused", "review", "done"]
 const PRIORITIES = ["none", "high", "urgent"]
 const EVENT_TYPES = ["Event", "Internal", "Personal", "Task"]
 
@@ -209,7 +210,7 @@ export const TOOLS: Tool[] = [
   {
     name: "update_task",
     description:
-      "Change a task: status (todo, in_progress, review, done), title, description, due date, priority or assignees.",
+      "Change a task: status (todo, in_progress, paused, review, done; paused only on the Side Task board), title, description, due date, priority or assignees.",
     write: true,
     inputSchema: {
       type: "object",

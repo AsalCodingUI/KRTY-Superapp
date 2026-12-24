@@ -8,7 +8,6 @@ import {
 } from "@/app/(main)/performance/actions/kpi-inputs-actions"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { DateField } from "@/components/date-field"
-import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -26,8 +25,6 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   MONTHLY_KPI_START,
   PM_CRITERION,
-  RUBRIC_CRITERIA,
-  rubricAverage,
   type KpiMode,
   type RubricScores,
 } from "@/entities/performance/lib/kpi-monthly"
@@ -35,14 +32,13 @@ import { todayJakarta } from "@/entities/performance/lib/kpi-phases"
 import { useT } from "@/shared/i18n/client"
 import * as React from "react"
 import { toast } from "sonner"
-import { useKpiFormat } from "./format"
-import { RubricChip } from "./RubricChip"
-import { ScorePicker } from "./ScorePicker"
+import { RubricFields } from "./RubricFields"
 import { WorkFields } from "./WorkFields"
 
 /**
  * Reviews one work on the rubric's five criteria. Give it a new `key` each
  * time it opens. A PM only scores the handover; the rest shows as it is.
+ * New ones are project work: internal work is scored on its card.
  */
 export function WorkReviewDialog({
   open,
@@ -60,7 +56,6 @@ export function WorkReviewDialog({
 }) {
   const t = useT("kpi")
   const tc = useT("common")
-  const f = useKpiFormat()
   const today = todayJakarta()
   const [form, setForm] = React.useState({
     userId: review?.user_id ?? "",
@@ -83,8 +78,6 @@ export function WorkReviewDialog({
   const change = (patch: Partial<typeof form>) =>
     setForm((prev) => ({ ...prev, ...patch }))
 
-  const average = rubricAverage(scores)
-  const done = RUBRIC_CRITERIA.filter((c) => scores[c.key] !== null).length
   // An existing review's details are the stakeholder's to change.
   const locked = !log.scoresAll && review !== null
 
@@ -111,7 +104,7 @@ export function WorkReviewDialog({
         <DialogHeader>
           <DialogTitle>{t(review ? "editReview" : "addReview")}</DialogTitle>
           <DialogDescription>
-            {t(log.scoresAll ? "rubricIntro" : "handoverOnly")}
+            {t(log.scoresAll ? "rubricIntroProject" : "handoverOnly")}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -127,36 +120,17 @@ export function WorkReviewDialog({
             disabled={locked}
             onChange={change}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
-            <div className="gap-field flex min-w-0 flex-col">
-              <Label>{t("workMode")}</Label>
-              <SegmentedControl
-                value={form.mode}
-                disabled={locked}
-                onChange={(mode) =>
-                  change({
-                    mode,
-                    ...(mode === "internal" && { projectId: null }),
-                  })
-                }
-                items={[
-                  { value: "project", label: t("totalProject") },
-                  { value: "internal", label: t("totalInternal") },
-                ]}
-              />
-            </div>
-            <div className="gap-field flex min-w-0 flex-col">
-              <Label htmlFor="work-day">{t("reviewedOn")}</Label>
-              <DateField
-                id="work-day"
-                required
-                disabled={locked}
-                min={`${MONTHLY_KPI_START}-01`}
-                max={today}
-                value={form.day}
-                onChange={(day) => change({ day })}
-              />
-            </div>
+          <div className="gap-field flex min-w-0 flex-col">
+            <Label htmlFor="work-day">{t("reviewedOn")}</Label>
+            <DateField
+              id="work-day"
+              required
+              disabled={locked}
+              min={`${MONTHLY_KPI_START}-01`}
+              max={today}
+              value={form.day}
+              onChange={(day) => change({ day })}
+            />
           </div>
           <div className="gap-field flex flex-col">
             <Label htmlFor="work-link">
@@ -175,52 +149,11 @@ export function WorkReviewDialog({
               onChange={(e) => change({ link: e.target.value })}
             />
           </div>
-          <div className="flex flex-col">
-            {RUBRIC_CRITERIA.map((c) => (
-              <div
-                key={c.key}
-                className="border-border/70 flex items-center justify-between gap-4 border-b py-3 last:border-b-0"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm">
-                    {t(c.label)}{" "}
-                    <span className="text-tertiary-foreground text-meta whitespace-nowrap">
-                      {t("weight", { n: c.weight })}
-                    </span>
-                  </p>
-                  <p className="text-muted-foreground text-meta">{t(c.hint)}</p>
-                </div>
-                <ScorePicker
-                  label={t(c.label)}
-                  value={scores[c.key]}
-                  disabled={!log.scoresAll && c.key !== PM_CRITERION}
-                  onChange={(v) =>
-                    setScores((prev) => ({ ...prev, [c.key]: v }))
-                  }
-                />
-              </div>
-            ))}
-            <div
-              className="flex min-h-8 items-center gap-2 pt-2"
-              aria-live="polite"
-            >
-              <span className="text-muted-foreground text-meta">
-                {t("rubricScore")}
-              </span>
-              {average === null ? (
-                <span className="text-tertiary-foreground text-meta">
-                  {t("criteriaDone", { n: done })}
-                </span>
-              ) : (
-                <>
-                  <span className="text-heading text-stat tabular-nums">
-                    {f.rubric(average)}
-                  </span>
-                  <RubricChip average={average} />
-                </>
-              )}
-            </div>
-          </div>
+          <RubricFields
+            scores={scores}
+            onChange={setScores}
+            locked={(key) => !log.scoresAll && key !== PM_CRITERION}
+          />
           <div className="gap-field flex flex-col">
             <Label htmlFor="work-note">
               {t("note")}{" "}

@@ -3,6 +3,7 @@ import type {
   Dispute,
   WorkReview,
 } from "@/app/(main)/performance/actions/kpi-inputs-actions"
+import type { InternalBrief } from "@/entities/performance/lib/kpi-internal"
 import type { KpiMode } from "@/entities/performance/lib/kpi-monthly"
 import { allRows, monthEnd, type Supabase } from "./kpi-server"
 
@@ -18,15 +19,62 @@ type SelfRow = {
   score: number | null
   note: string | null
 }
-type ReviewRow = Omit<WorkReview, "project">
+type ReviewRow = Omit<WorkReview, "project" | "task">
 type DelayRow = Omit<Delay, "project">
 
+/** The KPI board's cards that are unfinished or were scored since a day:
+ *  the viewer's own, everyone's for PMs and stakeholders. */
+export async function loadBriefs(
+  supabase: Supabase,
+  since: string,
+): Promise<InternalBrief[]> {
+  const rows = await allRows<InternalBrief>((a, b) =>
+    supabase
+      .rpc("kpi_internal_briefs", { p_since: since })
+      .order("due_on", { ascending: true, nullsFirst: false })
+      .order("task_id")
+      .range(a, b),
+  )
+  return rows.map((r) => ({
+    ...r,
+    average: r.average === null ? null : Number(r.average),
+  }))
+}
+
+/** The scored cards as works, one per person on them. */
+function worksOf(briefs: InternalBrief[], from: string, to: string) {
+  return briefs.flatMap((b): WorkReview[] => {
+    const day = b.reviewed_on
+    if (!day || day < from || day > to) return []
+    return b.people.map((person) => ({
+      id: `${b.task_id}:${person}`,
+      user_id: person,
+      title: b.title,
+      mode: "internal",
+      project_id: null,
+      project: null,
+      task: { id: b.task_id, projectId: b.project_id },
+      link: null,
+      reviewed_on: day,
+      c_brief: b.c_brief,
+      c_visual: b.c_visual,
+      c_consistent: b.c_consistent,
+      c_ready: b.c_ready,
+      c_explain: b.c_explain,
+      average: b.average,
+      note: b.note,
+    }))
+  })
+}
+
 /** Rubric reviews and client delays between two days, newest first, for one
- *  person or for everyone the viewer may see. */
+ *  person or for everyone the viewer may see. Internal works come from the
+ *  KPI board's cards (`briefs`). */
 export async function loadWork(
   supabase: Supabase,
   from: string,
   to: string,
+  briefs: InternalBrief[],
   userId?: string,
 ): Promise<{ works: WorkReview[]; delays: Delay[] }> {
   const [works, delays] = await Promise.all([
@@ -74,11 +122,17 @@ export async function loadWork(
   }
   const project = (id: string | null) => (id ? (names.get(id) ?? null) : null)
   return {
-    works: works.map((w) => ({
-      ...w,
-      average: w.average === null ? null : Number(w.average),
-      project: project(w.project_id),
-    })),
+    works: [
+      ...works.map((w) => ({
+        ...w,
+        average: w.average === null ? null : Number(w.average),
+        project: project(w.project_id),
+        task: null,
+      })),
+      ...worksOf(briefs, from, to).filter(
+        (w) => !userId || w.user_id === userId,
+      ),
+    ].sort((a, b) => b.reviewed_on.localeCompare(a.reviewed_on)),
     delays: delays.map((d) => ({ ...d, project: project(d.project_id) })),
   }
 }
@@ -89,12 +143,21 @@ export async function loadInputs(
   userId: string,
   months: string[],
 ) {
-  const [work, self, disputes] = await Promise.all([
-    loadWork(
-      supabase,
-      `${months[0]}-01`,
-      monthEnd(months[months.length - 1]),
-      userId,
+  const from = `${months[0]}-01`
+  // Everyone's for a stakeholder, so only this person's are kept.
+  const own = loadBriefs(supabase, from).then((rows) =>
+    rows.filter((b) => b.people.includes(userId)),
+  )
+  const [briefs, work, self, disputes] = await Promise.all([
+    own,
+    own.then((rows) =>
+      loadWork(
+        supabase,
+        from,
+        monthEnd(months[months.length - 1]),
+        rows,
+        userId,
+      ),
     ),
     supabase
       .from("kpi_self_scores")
@@ -114,6 +177,7 @@ export async function loadInputs(
   if (disputes.error) throw new Error(disputes.error.message)
   return {
     ...work,
+    briefs,
     selfScores: (self.data ?? []) as SelfRow[],
     disputes: ((disputes.data ?? []) as Dispute[]).map((d) => ({
       ...d,

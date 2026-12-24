@@ -113,7 +113,7 @@ export function SelfScoreSheet({
                   {t(mode === "project" ? "modeProject" : "modeInternal")}
                 </SectionTitle>
                 {kpi.items
-                  .filter((i) => i.mode === mode)
+                  .filter((i) => i.mode === mode && !i.skipped)
                   .map((item) => {
                     const label = item.label ? t(item.label) : item.key
                     const entry = entries[id(item)]

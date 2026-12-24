@@ -76,13 +76,16 @@ import {
 } from "./TaskPriority"
 import {
   STATUS_LABEL,
-  TASK_STATUSES,
+  isKpiCard,
+  taskStatuses,
+  useKpiBoardId,
   commentKeys,
   statusOf,
   useTaskComments,
   type CommentAuthor,
   type TaskStatus,
 } from "./task-data"
+import { KpiBrief } from "./KpiBrief"
 import { dueLabel, initials } from "./task-utils"
 import {
   CommentContextTarget,
@@ -320,6 +323,7 @@ function TaskBody({
     if (ok) setSubTitle("")
   }
   const status = statusOf(task)
+  const pausable = isKpiCard(task, useKpiBoardId())
   const due = task.due_date ? new Date(`${task.due_date}T00:00:00`) : null
   const overdue =
     due && !task.done && differenceInCalendarDays(due, new Date()) < 0
@@ -549,7 +553,7 @@ function TaskBody({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {TASK_STATUSES.map((s) => (
+                  {taskStatuses(pausable || status === "paused").map((s) => (
                     <SelectItem key={s} value={s}>
                       <span className="flex items-center gap-2">
                         <StatusDot status={s} />
@@ -663,6 +667,7 @@ function TaskBody({
               </Popover>
             </dd>
           </dl>
+          <KpiBrief task={task} />
           <Button
             variant="ghost"
             size="sm"

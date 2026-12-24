@@ -45,6 +45,8 @@ export type AdminDashboardData = {
   monthlyKpi: {
     quarter: string
     average: number
+    /** Not every month of the quarter is published yet. */
+    provisional: boolean
     /** People per category, in KPI_CATEGORIES order. */
     counts: number[]
     /** Below target, lowest first. */
@@ -316,6 +318,7 @@ function summarizeMonthlyKpi({
   return {
     quarter,
     average,
+    provisional: rows.some((r) => r.quarters.some((q) => q.provisional)),
     counts: KPI_CATEGORIES.map(
       (c) => scored.filter((r) => categoryFor(r.score) === c).length,
     ),

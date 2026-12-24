@@ -14,6 +14,7 @@ import {
 import { TaskDialog } from "./TaskDialog"
 import {
   byPosition,
+  deleteErrorKey,
   deleteTaskUndoable,
   positionBetween,
   statusOf,
@@ -46,7 +47,7 @@ export function ProjectTaskDialog({
   const { data: workspace } = useWorkspace(projectId)
   const { data: tasks = [] } = useTasks(projectId)
   const invalidate = useInvalidate(projectId)
-  const writer = useTaskWriter(projectId, () => toast.error(t("errSaveTask")))
+  const writer = useTaskWriter(projectId)
 
   const task = tasks.find((row) => row.id === taskId) ?? null
   const subtasks = useMemo(
@@ -112,7 +113,7 @@ export function ProjectTaskDialog({
       label: tu("taskDelete", { title }),
       refresh,
     })
-    if (error) toast.error(t("errDeleteTask"))
+    if (error) toast.error(t(deleteErrorKey(error)))
     await refresh()
   }
 

@@ -5,6 +5,7 @@ import {
   getTeamKpi,
 } from "@/app/(main)/performance/actions/kpi-actions"
 import { getWorkLog } from "@/app/(main)/performance/actions/kpi-inputs-actions"
+import { getInternalWork } from "@/app/(main)/performance/actions/kpi-internal-actions"
 import {
   getDayAllocations,
   getMonthlyKpi,
@@ -34,6 +35,7 @@ const readers = {
   "kpi-monthly-team": (q) => getMonthlyTeam(q("scope")),
   "kpi-days": (q) => getDayAllocations(q("month")),
   "kpi-work": (q) => getWorkLog(q("month")),
+  "kpi-internal": (q) => getInternalWork(q("quarter")),
   "my-review": (q) => getMyReview(q("quarter")),
   "my-review-of": (q) => getMyReviewOf(q("cycleId"), q("revieweeId")),
   "review-status-for": (q) => getReviewStatusFor(q("userId"), q("quarter")),

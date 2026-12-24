@@ -19,6 +19,8 @@ import {
   roundScore,
   RUBRIC_CRITERIA,
   rubricAverage,
+  dayFill,
+  otherIsValid,
   splitIsValid,
   usesMonthlyKpi,
   weeksOf,
@@ -262,6 +264,13 @@ describe("availableDays", () => {
     expect(availableDays(week, { ...none, joinDate: "2027-02-03" })).toBe(3)
   })
 
+  it("keeps the days on other tasks inside the internal days", () => {
+    expect(otherIsValid(1.5, 2)).toBe(true)
+    expect(otherIsValid(0, 0)).toBe(true)
+    expect(otherIsValid(2.5, 2)).toBe(false)
+    expect(otherIsValid(0.3, 2)).toBe(false)
+    expect(otherIsValid(-1, 2)).toBe(false)
+  })
   it("wants project and internal days to fill the week", () => {
     expect(splitIsValid(3, 2, 5)).toBe(true)
     expect(splitIsValid(2.5, 2.5, 5)).toBe(true)
@@ -332,5 +341,16 @@ describe("addWorkingDays", () => {
     )
     // Published on a Saturday: Monday is the first day.
     expect(addWorkingDays("2027-02-06", 5, new Set())).toBe("2027-02-12")
+  })
+})
+
+describe("dayFill", () => {
+  const fill = (project: number, brief: number, other: number, days = 5) =>
+    dayFill({ project, brief, other }, days)
+  it("says how many days still need a place", () => {
+    expect(fill(0, 0, 0)).toEqual({ total: 0, rest: 5, state: "empty" })
+    expect(fill(3, 0, 0)).toEqual({ total: 3, rest: 2, state: "short" })
+    expect(fill(3, 0.5, 1.5)).toEqual({ total: 5, rest: 0, state: "full" })
+    expect(fill(3, 0, 0, 2)).toEqual({ total: 3, rest: -1, state: "over" })
   })
 })

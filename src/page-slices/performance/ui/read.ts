@@ -5,6 +5,7 @@ import type {
   getTeamKpi,
 } from "@/app/(main)/performance/actions/kpi-actions"
 import type { getWorkLog } from "@/app/(main)/performance/actions/kpi-inputs-actions"
+import type { getInternalWork } from "@/app/(main)/performance/actions/kpi-internal-actions"
 import type {
   getDayAllocations,
   getMonthlyKpi,
@@ -53,6 +54,8 @@ export const performanceRead = {
     read<Out<typeof getDayAllocations>>("kpi-days", { month }),
   workLog: (month: string) =>
     read<Out<typeof getWorkLog>>("kpi-work", { month }),
+  internalWork: (quarter: string) =>
+    read<Out<typeof getInternalWork>>("kpi-internal", { quarter }),
   myReview: (quarter: string) =>
     read<Out<typeof getMyReview>>("my-review", { quarter }),
   myReviewOf: (cycleId: string, revieweeId: string) =>

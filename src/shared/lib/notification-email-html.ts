@@ -105,6 +105,8 @@ export function emailSubject(n: EmailNotification, actor: EmailActor) {
         : `Jadwal baru: ${first ?? n.title}`
     case "kpi_scored":
     case "kpi_dispute":
+    case "kpi_brief":
+    case "kpi_reminder":
       return first ? `${n.title} · ${first}` : n.title
     case "announcement_urgent":
       return `Pengumuman: ${n.title}`
@@ -160,6 +162,8 @@ function contextLabel(n: EmailNotification) {
     case "kpi_scored":
       return first ?? "Kinerja"
     case "kpi_dispute":
+    case "kpi_brief":
+    case "kpi_reminder":
       return "Kinerja"
     case "mention":
       return n.title.match(/ report (.+)$/)?.[1] ?? "Report"

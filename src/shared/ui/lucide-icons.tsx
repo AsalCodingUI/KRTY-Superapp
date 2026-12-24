@@ -137,6 +137,7 @@ export const RiSettings5Line = A.Settings
 export const RiStarFill = /*#__PURE__*/ filled(A.Star, "RiStarFill")
 export const RiStarLine = A.Star
 export const RiStopCircleLine = A.StopCircle
+export const RiSubtractLine = A.Minus
 export const RiSubtractFill = /*#__PURE__*/ filled(A.Minus, "RiSubtractFill")
 export const RiSunLine = A.Sun
 export const RiTeamLine = A.Users

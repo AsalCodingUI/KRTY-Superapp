@@ -5,6 +5,7 @@ import type {
   Dispute,
   WorkReview,
 } from "@/app/(main)/performance/actions/kpi-inputs-actions"
+import { briefDays } from "@/entities/performance/lib/kpi-internal"
 import {
   publishMonthlyScore,
   withdrawMonthlyScore,
@@ -43,9 +44,10 @@ import { MyOneOnOneCard } from "../../meeting/MyOneOnOne"
 import { My360Actions, Their360Actions } from "../../review/MyReview"
 import { ScoreGauge } from "../MyKpiView"
 import { quarterShort } from "../period"
-import { CategoryChip, TrialBadge } from "./CategoryChip"
+import { CategoryChip, ProvisionalBadge, TrialBadge } from "./CategoryChip"
 import { DisputeButton, DisputesCard } from "./Disputes"
 import { useKpiFormat } from "./format"
+import { briefHref, InternalCard, daysIn } from "./InternalWork"
 import { RubricChip } from "./RubricChip"
 import { useMonthlyKpi, useRefreshMonthlyKpi } from "./use-monthly-kpi"
 
@@ -192,9 +194,12 @@ export function MonthlyKpiView({
       <div
         className={cn(
           "grid grid-cols-1 gap-4",
-          month.bonuses.length > 0 && "lg:grid-cols-2",
+          (month.role || month.bonuses.length > 0) && "lg:grid-cols-2",
         )}
       >
+        {month.role && (
+          <InternalCard kpi={kpi} month={month.month} role={month.role} />
+        )}
         <WorkCard works={works} delays={delays} />
         {month.bonuses.length > 0 && (
           <HomeCard title={t("bonus")}>
@@ -232,6 +237,7 @@ function QuarterCard({
   return (
     <HomeCard
       title={t("quarterTitle", { quarter: quarterShort(id) })}
+      badge={quarter?.provisional && <ProvisionalBadge />}
       actions={
         <span className="text-heading text-stat tabular-nums">
           {quarter?.score == null ? <EmptyValue /> : f.final(quarter.score)}
@@ -275,7 +281,18 @@ function WorkCard({ works, delays }: { works: WorkReview[]; delays: Delay[] }) {
             <HomeRow
               key={w.id}
               title={
-                w.link ? (
+                w.task ? (
+                  <Link
+                    href={briefHref({
+                      task_id: w.task.id,
+                      project_id: w.task.projectId,
+                    })}
+                    prefetch={false}
+                    className="underline-offset-2 hover:underline"
+                  >
+                    {w.title}
+                  </Link>
+                ) : w.link ? (
                   <a
                     href={w.link}
                     target="_blank"
@@ -358,9 +375,10 @@ function Hero({
   const { final, work } = month.result
   const quarter = quarterShort(quarterOfMonth(month.month))
   const done = kpi.months.filter((m) => m.publishedAt)
-  const average =
-    kpi.quarters.find((q) => q.quarter === quarterOfMonth(month.month))
-      ?.score ?? null
+  const quarterKpi = kpi.quarters.find(
+    (q) => q.quarter === quarterOfMonth(month.month),
+  )
+  const average = quarterKpi?.score ?? null
   const ready = final !== null && month.weeksMissing === 0
 
   const bonus = month.bonuses.reduce((sum, b) => sum + b.points, 0)
@@ -415,7 +433,7 @@ function Hero({
         </p>
         {average !== null && (
           <p className="text-muted-foreground text-meta">
-            {t("quarterAverage", {
+            {t(quarterKpi?.provisional ? "quarterSoFar" : "quarterAverage", {
               quarter,
               score: f.final(average),
               n: done.length,
@@ -633,6 +651,10 @@ function StaffActions({
           onOpenChange={(open) => setForm((p) => ({ ...p, open }))}
           person={kpi.employee}
           kpi={month}
+          internal={{
+            briefs: kpi.briefs,
+            days: briefDays(daysIn(kpi, quarterOfMonth(month.month))),
+          }}
           works={works}
           delays={delays}
           onSaved={refresh}
@@ -719,7 +741,10 @@ function ItemRow({ item, published }: { item: MonthItem; published: boolean }) {
             {t("weight", { n: item.weight })}
           </span>
           <span className="text-right sm:w-22">
-            <ScoreValue score={item.score} published={published} />
+            <ScoreValue
+              score={item.score}
+              published={published || Boolean(item.skipped)}
+            />
           </span>
         </>
       }
@@ -780,7 +805,7 @@ function YearOverview({ kpi }: { kpi: MonthlyKpi }) {
   return (
     <HomeCard title={t("quarterOverview")}>
       <div className="flex flex-col">
-        {kpi.quarters.map(({ quarter, score }) => {
+        {kpi.quarters.map(({ quarter, score, provisional }) => {
           const done = kpi.months.filter(
             (m) => quarterOfMonth(m.month) === quarter && m.publishedAt,
           )
@@ -789,7 +814,12 @@ function YearOverview({ kpi }: { kpi: MonthlyKpi }) {
               key={quarter}
               href={`${pathname}?period=${quarter}`}
               title={quarterShort(quarter)}
-              subtitle={t("monthsCount", { n: done.length })}
+              subtitle={[
+                t("monthsCount", { n: done.length }),
+                provisional && t("provisional"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               trailing={
                 <>
                   <CategoryChip score={score} />

@@ -16,7 +16,7 @@ import {
 import { todayJakarta } from "@/entities/performance/lib/kpi-phases"
 import { getT } from "@/shared/i18n/server"
 import { revalidatePath } from "next/cache"
-import { loadWork } from "./kpi-inputs-server"
+import { loadBriefs, loadWork } from "./kpi-inputs-server"
 import type { MonthlyPerson } from "./kpi-monthly-actions"
 import { employees, monthEnd, personOf, viewer } from "./kpi-server"
 
@@ -37,6 +37,8 @@ export type WorkReview = RubricScores & {
   project_id: string | null
   /** The project's name, where the viewer may see it. */
   project: string | null
+  /** The card on the KPI board it was scored on. */
+  task: { id: string; projectId: string } | null
   link: string | null
   reviewed_on: string
   /** 1–5, null until all five criteria are scored. */
@@ -98,7 +100,9 @@ export async function getWorkLog(month: string): Promise<Result<WorkLog>> {
     return { success: false, error: t("loadFailed") }
   try {
     const [work, people, projects] = await Promise.all([
-      loadWork(me.supabase, `${month}-01`, monthEnd(month)),
+      loadBriefs(me.supabase, `${month}-01`).then((briefs) =>
+        loadWork(me.supabase, `${month}-01`, monthEnd(month), briefs),
+      ),
       employees(me.supabase),
       me.supabase.from("projects").select("id, name").order("name"),
     ])

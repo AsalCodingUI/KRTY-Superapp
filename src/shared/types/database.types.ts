@@ -1236,6 +1236,7 @@ export type Database = {
           month: string
           project_days: number
           internal_days: number
+          other_days: number
           updated_by: string | null
           updated_at: string
         }
@@ -1245,6 +1246,7 @@ export type Database = {
           month: string
           project_days: number
           internal_days: number
+          other_days?: number
           updated_by?: string | null
           updated_at?: string
         }
@@ -1254,8 +1256,76 @@ export type Database = {
           month?: string
           project_days?: number
           internal_days?: number
+          other_days?: number
           updated_by?: string | null
           updated_at?: string
+        }
+        Relationships: []
+      }
+      kpi_briefs: {
+        Row: {
+          task_id: string
+          output_type: string | null
+          from_client: boolean | null
+          client_permission: boolean
+          swapped: boolean
+          due_on: string | null
+          paused_days: number
+          paused_on: string | null
+          started_on: string | null
+          submitted_on: string | null
+          c_brief: number | null
+          c_visual: number | null
+          c_consistent: number | null
+          c_ready: number | null
+          c_explain: number | null
+          average: number | null
+          note: string | null
+          reviewed_on: string | null
+          reviewed_by: string | null
+          credited: string[]
+        }
+        Insert: {
+          task_id: string
+          output_type?: string | null
+          from_client?: boolean | null
+          client_permission?: boolean
+          swapped?: boolean
+          due_on?: string | null
+          paused_days?: number
+          paused_on?: string | null
+          started_on?: string | null
+          submitted_on?: string | null
+          c_brief?: number | null
+          c_visual?: number | null
+          c_consistent?: number | null
+          c_ready?: number | null
+          c_explain?: number | null
+          note?: string | null
+          reviewed_on?: string | null
+          reviewed_by?: string | null
+          credited?: string[]
+        }
+        Update: {
+          task_id?: string
+          output_type?: string | null
+          from_client?: boolean | null
+          client_permission?: boolean
+          swapped?: boolean
+          due_on?: string | null
+          paused_days?: number
+          paused_on?: string | null
+          started_on?: string | null
+          submitted_on?: string | null
+          c_brief?: number | null
+          c_visual?: number | null
+          c_consistent?: number | null
+          c_ready?: number | null
+          c_explain?: number | null
+          note?: string | null
+          reviewed_on?: string | null
+          reviewed_by?: string | null
+          credited?: string[]
         }
         Relationships: []
       }
@@ -2223,6 +2293,7 @@ export type Database = {
           client_id: string | null
           process_id: string | null
           phases_off: boolean
+          kpi_board: boolean
           client_name: string | null
           client_contact: string | null
           client_email: string | null
@@ -2245,6 +2316,7 @@ export type Database = {
           client_id?: string | null
           process_id?: string | null
           phases_off?: boolean
+          kpi_board?: boolean
           client_name?: string | null
           client_contact?: string | null
           client_email?: string | null
@@ -2267,6 +2339,7 @@ export type Database = {
           client_id?: string | null
           process_id?: string | null
           phases_off?: boolean
+          kpi_board?: boolean
           client_name?: string | null
           client_contact?: string | null
           client_email?: string | null
@@ -2633,6 +2706,48 @@ export type Database = {
       }
       answer_kpi_dispute: {
         Args: { p_id: string; p_accept: boolean; p_answer: string }
+        Returns: undefined
+      }
+      kpi_internal_briefs: {
+        Args: { p_since: string }
+        Returns: {
+          task_id: string
+          project_id: string
+          title: string
+          status: string
+          people: string[]
+          output_type: string | null
+          from_client: boolean | null
+          client_permission: boolean
+          swapped: boolean
+          due_on: string | null
+          paused_days: number
+          paused_on: string | null
+          started_on: string | null
+          submitted_on: string | null
+          c_brief: number | null
+          c_visual: number | null
+          c_consistent: number | null
+          c_ready: number | null
+          c_explain: number | null
+          average: number | null
+          note: string | null
+          reviewed_on: string | null
+          stages: number
+          stages_done: number
+          draft_ready: boolean
+        }[]
+      }
+      kpi_brief_cards: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      kpi_projects_held: {
+        Args: { p_from: string; p_to: string }
+        Returns: { user_id: string; name: string }[]
+      }
+      set_kpi_board: {
+        Args: { p_project_id: string | null }
         Returns: undefined
       }
       save_phase_overrides: {

@@ -11,6 +11,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
+import { toast } from "sonner"
 import { OPEN_STATUSES, type ProjectStatus } from "../../lib/status"
 import {
   keys,
@@ -21,6 +22,7 @@ import {
 import {
   commentKeys,
   fetchCommentCounts,
+  taskErrorKey,
   taskUndoRows,
 } from "../workspace/task-data"
 
@@ -236,8 +238,9 @@ export function useMyCommentCounts(projectIds: string[]) {
  * Optimistic writes on the cross-project list: patch the cache, save, then
  * refetch it and the touched projects' own task lists.
  */
-export function useMyTaskWriter(viewerId: string | null, onError: () => void) {
+export function useMyTaskWriter(viewerId: string | null) {
   const queryClient = useQueryClient()
+  const t = useT("projects")
   const tu = useT("undo")
   const key = myTasksKey(viewerId)
 
@@ -289,10 +292,10 @@ export function useMyTaskWriter(viewerId: string | null, onError: () => void) {
         supabase().from("project_tasks").update(patch).eq("id", id),
       ),
     )
-    const failed = results.some((r) => r.error)
+    const failed = results.find((r) => r.error)?.error
     if (failed) {
       queryClient.setQueryData(key, before)
-      onError()
+      toast.error(t(taskErrorKey(failed)))
     }
     markEcho()
     refresh(projectIds)

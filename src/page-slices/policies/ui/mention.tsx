@@ -116,6 +116,7 @@ function useProjectTasks(projectId: string | null | undefined) {
 const STATUS_ICON: Record<TaskStatus, ProjectStatus> = {
   todo: "Planned",
   in_progress: "Active",
+  paused: "Paused",
   review: "Review",
   done: "Completed",
 }
@@ -535,7 +536,7 @@ export function MentionMenu({
       role="listbox"
       aria-label={t("mentionMenu")}
       style={style}
-      className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-96 duration-150 ease-out motion-reduce:animate-none nest-rounded-popover nest-p-2 no-scrollbar z-editor-menu shadow-popover w-72 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain text-sm"
+      className="bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-96 nest-rounded-popover nest-p-2 no-scrollbar z-editor-menu shadow-popover w-72 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain text-sm duration-150 ease-out motion-reduce:animate-none"
     >
       {items.length === 0 ? (
         <p className="text-muted-foreground px-2 py-3 text-center">

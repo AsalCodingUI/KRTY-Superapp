@@ -70,10 +70,16 @@ const WorkLog = dynamic(
   { loading },
 )
 
+const InternalWork = dynamic(
+  () => import("./kpi/monthly/InternalWork").then((m) => m.InternalWork),
+  { loading },
+)
+
 type Tab =
   | "kpi"
   | "days"
   | "work"
+  | "internal"
   | "360-review"
   | "one-on-one"
   | "competency-library"
@@ -82,6 +88,7 @@ const TABS: readonly Tab[] = [
   "kpi",
   "days",
   "work",
+  "internal",
   "360-review",
   "one-on-one",
   "competency-library",
@@ -109,7 +116,8 @@ function monthIn(quarter: string, asked: string | null) {
  * project's "Penilaian" page.
  * One period filter for every tab, kept in the URL (?period=2026-Q4).
  * Periods from 2027 use the monthly KPI (kpi/monthly), which adds the
- * working days and work tabs for PMs and stakeholders.
+ * working days and work tabs for PMs and stakeholders, and internal work
+ * for stakeholders.
  */
 export function PerformancePage() {
   const t = useT("performance")
@@ -129,8 +137,10 @@ export function PerformancePage() {
     preserveQuery: true,
   })
   const chosen = normalizePeriod(searchParams.get("period"))
-  // Working days and works go by month, so those tabs need a quarter.
-  const byMonth = activeTab === "days" || activeTab === "work"
+  // Working days and works go by month and internal work by quarter, so
+  // those tabs need a quarter.
+  const byMonth =
+    activeTab === "days" || activeTab === "work" || activeTab === "internal"
   const period =
     byMonth && chosen.endsWith("All") ? quarterIn(chosen.slice(0, 4)) : chosen
   // A new tab or period settles in (switch-enter.tsx).
@@ -155,6 +165,9 @@ export function PerformancePage() {
           { value: "days" as Tab, label: tk("tabDays") },
           { value: "work" as Tab, label: tk("tabWork") },
         ]
+      : []),
+    ...(monthly && isAdmin
+      ? [{ value: "internal" as Tab, label: tk("modeInternal") }]
       : []),
     ...(isAdmin ? [{ value: "360-review" as Tab, label: t("tab360") }] : []),
     // Members get 360 and 1:1 as cards on their KPI page.
@@ -261,6 +274,7 @@ export function PerformancePage() {
               onMonthChange={setMonth}
             />
           )}
+          {tab === "internal" && <InternalWork scope={period} />}
           {tab === "360-review" && <ReviewMonitoring period={period} />}
           {tab === "one-on-one" && <OneOnOne period={period} />}
           {tab === "competency-library" && isAdmin && <CompetencyLibrary />}

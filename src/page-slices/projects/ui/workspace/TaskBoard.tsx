@@ -4,6 +4,7 @@ import { webkitStill } from "@/shared/lib/motion"
 import { PRIORITY_LABEL, priorityOf, TaskPriorityIcon } from "./TaskPriority"
 import { assigneesOf } from "./assignees"
 import { AssigneeStack } from "./AssigneeStack"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -64,6 +65,7 @@ import {
   TASK_STATUSES,
   byPosition,
   statusOf,
+  taskStatuses,
   type TaskStatus,
 } from "./task-data"
 import { dueLabel } from "./task-utils"
@@ -86,11 +88,12 @@ const DROP_ANIMATION: DropAnimation = {
 const STATUS_ICON: Record<TaskStatus, ProjectStatus> = {
   todo: "Planned",
   in_progress: "Active",
+  paused: "Paused",
   review: "Review",
   done: "Completed",
 }
 
-/** Same icons as the projects board (dashed, half, open ring, check). */
+/** Same icons as the projects board (dashed, half, bars, open ring, check). */
 export function StatusDot({
   status,
   className,
@@ -104,7 +107,13 @@ export function StatusDot({
 }
 
 function group(tasks: TaskRow[]): Columns {
-  const cols: Columns = { todo: [], in_progress: [], review: [], done: [] }
+  const cols: Columns = {
+    todo: [],
+    in_progress: [],
+    paused: [],
+    review: [],
+    done: [],
+  }
   for (const task of [...tasks].sort(byPosition))
     cols[statusOf(task)].push(task.id)
   return cols
@@ -116,7 +125,7 @@ function columnOf(cols: Columns, id: string): TaskStatus | null {
 }
 
 /**
- * Trello-style board: four columns, cards dragged between and within them.
+ * Trello-style board: a column per status, cards dragged between and within them.
  * While dragging, the order lives here; on drop the parent saves it and the
  * override stays until the (optimistically patched) task list catches up.
  */
@@ -131,6 +140,8 @@ export function TaskBoard({
   onCreate,
   projectOf,
   wrapCard,
+  pausable = false,
+  briefs,
 }: {
   /** Top-level tasks only (already filtered). */
   tasks: TaskRow[]
@@ -150,6 +161,10 @@ export function TaskBoard({
   /** Right-click menu: wraps each card (the focusable element that takes
    *  the data-* props), e.g. in a <TaskContextTarget>. */
   wrapCard?: (task: TaskRow, card: Card) => ReactElement
+  /** With the "paused" column (the KPI board). */
+  pausable?: boolean
+  /** Cards that get the "Brief KPI" label (useBriefCards). */
+  briefs?: Set<string>
 }) {
   const base = useMemo(() => group(tasks), [tasks])
   const [override, setOverride] = useState<Columns | null>(null)
@@ -223,9 +238,10 @@ export function TaskBoard({
         comments={commentCounts[task.id] ?? 0}
         team={team}
         project={projectOf?.(task)}
+        brief={briefs?.has(task.id)}
       />
     ),
-    [subsOf, commentCounts, team, projectOf],
+    [subsOf, commentCounts, team, projectOf, briefs],
   )
 
   // The lifted card's lean lives in the overlay (useDragTilt): a pointer
@@ -301,7 +317,7 @@ export function TaskBoard({
       }}
     >
       <div className="flex gap-3 overflow-x-auto pt-4 pb-6">
-        {TASK_STATUSES.map((status) => (
+        {taskStatuses(pausable || cols.paused.length > 0).map((status) => (
           <Column
             key={status}
             status={status}
@@ -326,6 +342,7 @@ export function TaskBoard({
               comments={commentCounts[active.id] ?? 0}
               team={team}
               project={projectOf?.(active)}
+              brief={briefs?.has(active.id)}
               lifted
             />
           </LiftedCard>
@@ -564,6 +581,7 @@ const TaskCard = memo(function TaskCard({
   comments,
   team,
   project,
+  brief,
   lifted,
 }: {
   task: TaskRow
@@ -571,6 +589,7 @@ const TaskCard = memo(function TaskCard({
   comments: number
   team: TeamMember[]
   project?: { id: string; name: string }
+  brief?: boolean
   lifted?: boolean
 }) {
   const t = useT("projects")
@@ -651,6 +670,11 @@ const TaskCard = memo(function TaskCard({
         </div>
       )}
       <p className="text-foreground line-clamp-3 break-words">{task.title}</p>
+      {brief && (
+        <Badge variant="secondary" className="max-w-full">
+          {t("briefLabel")}
+        </Badge>
+      )}
       {project ? (
         <div className="flex items-center gap-1.5 pt-0.5">
           <ProjectAvatar

@@ -19,6 +19,7 @@ import {
   monthsOf,
   quarterOfMonth,
   shiftDay,
+  otherIsValid,
   splitIsValid,
   usesMonthlyKpi,
   weeksOf,
@@ -27,6 +28,10 @@ import {
   type KpiRole,
   type MonthResult,
 } from "@/entities/performance/lib/kpi-monthly"
+import {
+  briefDays,
+  type InternalBrief,
+} from "@/entities/performance/lib/kpi-internal"
 import { getT } from "@/shared/i18n/server"
 import { revalidatePath } from "next/cache"
 import type { Delay, Dispute, WorkReview } from "./kpi-inputs-actions"
@@ -71,6 +76,8 @@ export type MonthItem = {
   target: KpiDefinition["target"] | null
   score: number | null
   note: string | null
+  /** Not scored this month: no days were left for briefs. */
+  skipped?: boolean
   /** The person's own assessment, to compare. */
   self: number | null
   selfNote: string | null
@@ -84,8 +91,12 @@ export type MonthKpi = {
   publishedAt: string | null
   projectDays: number
   internalDays: number
+  /** The internal days that went to other tasks than briefs. */
+  otherDays: number
   /** Weeks whose days aren't filled in, or no longer match (new leave). */
   weeksMissing: number
+  /** They worked (or will) this month, so it gets a score. */
+  scored: boolean
   items: MonthItem[]
   attitude: number | null
   attitudeNote: string | null
@@ -102,6 +113,8 @@ export type QuarterKpi = {
   /** The 360 average (1–5); null until it's processed. */
   review360: number | null
   score: number | null
+  /** Some of its months aren't published yet, so the score can still move. */
+  provisional: boolean
 }
 
 export type MonthlyKpi = {
@@ -110,6 +123,8 @@ export type MonthlyKpi = {
   quarters: QuarterKpi[]
   /** What the scores are based on (a quarter only, not a year). */
   works: WorkReview[]
+  /** Their cards on the KPI board: unfinished, or scored in this period. */
+  briefs: InternalBrief[]
   delays: Delay[]
   disputes: Dispute[]
 }
@@ -129,8 +144,12 @@ export type DayWeek = {
   end: string
   /** Working days this person has (holidays, leave, joining taken off). */
   available: number
+  /** Weekdays that aren't: holidays, leave, before joining. */
+  off: number
   projectDays: number | null
   internalDays: number | null
+  /** Of the internal days: on other tasks than briefs. */
+  otherDays: number
   /** Filled in for another number of days than there are now. */
   stale: boolean
   started: boolean
@@ -138,6 +157,8 @@ export type DayWeek = {
 
 export type DayRow = MonthlyPerson & {
   weeks: DayWeek[]
+  /** Client projects they were on this month, to help fill it in. */
+  projects: string[]
   published: boolean
   /** The viewer's own row: someone else fills it in. */
   own: boolean
@@ -149,6 +170,7 @@ type AllocationRow = {
   month: string
   project_days: number
   internal_days: number
+  other_days: number
 }
 
 function allocationsFor(
@@ -159,7 +181,9 @@ function allocationsFor(
   return allRows<AllocationRow>((a, b) =>
     supabase
       .from("kpi_day_allocations")
-      .select("user_id, week_start, month, project_days, internal_days")
+      .select(
+        "user_id, week_start, month, project_days, internal_days, other_days",
+      )
       .in("month", months)
       .in("user_id", userIds)
       .order("user_id")
@@ -302,7 +326,7 @@ function buildMonth({
       : kpiRoleOf(person)
   const saved = review && review.kpi_role === role ? scores : []
 
-  const items: MonthItem[] = role
+  const loaded: MonthItem[] = role
     ? KPI_MODES.flatMap((mode) => {
         const defs = KPI_DEFINITIONS[role][mode]
         const rows = saved.filter((s) => s.mode === mode)
@@ -342,7 +366,9 @@ function buildMonth({
   const byWeek = new Map(allocations.map((a) => [a.week_start, a]))
   let projectDays = 0
   let internalDays = 0
+  let otherDays = 0
   let weeksMissing = 0
+  let scored = published
   for (const week of weeksOf(month)) {
     const row = byWeek.get(week.start)
     // Closed with the days it had, whatever leave was added since.
@@ -350,13 +376,27 @@ function buildMonth({
       ? null
       : availableDays(week, { holidays, leave, joinDate: person.join_date })
     if (available === 0) continue
+    scored = true
     const project = Number(row?.project_days ?? 0)
     const internal = Number(row?.internal_days ?? 0)
     projectDays += project
     internalDays += internal
+    otherDays += Number(row?.other_days ?? 0)
     if (available !== null && project + internal !== available)
       weeksMissing += 1
   }
+
+  // All internal days went to other tasks: there was no target to reach, so
+  // the output isn't scored and its weight goes to the other KPIs.
+  const noBriefDays =
+    weeksMissing === 0 &&
+    internalDays > 0 &&
+    briefDays({ internalDays, otherDays }) === 0
+  const items = loaded.map((i) =>
+    noBriefDays && i.mode === "internal" && i.key === "output"
+      ? { ...i, score: null, skipped: true }
+      : i,
+  )
 
   const attitude = review?.attitude_score ?? null
   const result = monthResult({
@@ -373,7 +413,9 @@ function buildMonth({
     publishedAt: review?.published_at ?? null,
     projectDays,
     internalDays,
+    otherDays,
     weeksMissing,
+    scored,
     items,
     attitude,
     attitudeNote: review?.attitude_note ?? null,
@@ -453,15 +495,17 @@ function quartersOf(
   reviewOf: Awaited<ReturnType<typeof reviews360>>,
 ): QuarterKpi[] {
   return quartersIn(months.map((m) => m.month)).map((quarter) => {
-    const finals = publishedFinals(
-      months.filter((m) => quarterOfMonth(m.month) === quarter),
-    )
+    const own = months.filter((m) => quarterOfMonth(m.month) === quarter)
+    const finals = publishedFinals(own)
     const review360 = reviewOf(userId, quarter)
     return {
       quarter,
       months: averageScore(finals),
       review360,
       score: quarterScore(finals, review360),
+      provisional:
+        finals.some((n) => n !== null) &&
+        own.some((m) => m.scored && !m.publishedAt),
     }
   })
 }
@@ -540,6 +584,7 @@ export async function getMonthlyKpi(
         months,
         quarters: quartersOf(userId, months, reviewOf),
         works: inputs?.works ?? [],
+        briefs: inputs?.briefs ?? [],
         delays: inputs?.delays ?? [],
         disputes: inputs?.disputes ?? [],
       },
@@ -655,12 +700,21 @@ export async function getDayAllocations(
     const people = (await employees(supabase)).filter((p) => kpiRoleOf(p))
     const ids = people.map((p) => p.id)
     if (ids.length === 0) return { success: true, data: [] }
-    const [allocations, off, closed] = await Promise.all([
+    const [allocations, off, closed, held] = await Promise.all([
       allocationsFor(supabase, ids, [month]),
       daysOff(supabase, ids, `${month}-01`, monthEnd(month)),
       supabase.rpc("kpi_published_users", { p_month: month }),
+      supabase.rpc("kpi_projects_held", {
+        p_from: `${month}-01`,
+        p_to: monthEnd(month),
+      }),
     ])
     if (closed.error) throw new Error(closed.error.message)
+    if (held.error) throw new Error(held.error.message)
+    const projects = groupBy(
+      (held.data ?? []) as { user_id: string; name: string }[],
+      (h) => h.user_id,
+    )
     const published = new Set(closed.data ?? [])
     const byWeek = new Map(
       allocations.map((a) => [`${a.user_id}:${a.week_start}`, a]),
@@ -672,6 +726,7 @@ export async function getDayAllocations(
       data: people.map((p) => ({
         ...personOf(p),
         own: p.id === me.id,
+        projects: (projects.get(p.id) ?? []).map((h) => h.name),
         published: published.has(p.id),
         weeks: weeks.map((w) => {
           const row = byWeek.get(`${p.id}:${w.start}`)
@@ -686,8 +741,10 @@ export async function getDayAllocations(
             start: w.start,
             end: w.end,
             available,
+            off: w.weekdays.length - available,
             projectDays: project,
             internalDays: internal,
+            otherDays: Number(row?.other_days ?? 0),
             stale:
               project !== null &&
               internal !== null &&
@@ -706,12 +763,14 @@ export async function getDayAllocations(
 
 // --- writes ---------------------------------------------------------------------
 
-/** One week's project days; the rest of its working days become internal.
- *  `null` empties the week. */
+/** One week's project days; the rest of its working days become internal, of
+ *  which `otherDays` went to other tasks than briefs. `null` empties the
+ *  week. */
 export async function saveDayAllocation(
   userId: string,
   weekStart: string,
   projectDays: number | null,
+  otherDays = 0,
 ): Promise<Saved> {
   const [me, t] = await Promise.all([viewer(), getT("kpi")])
   if (!me) return { success: false, error: t("errLogin") }
@@ -751,6 +810,11 @@ export async function saveDayAllocation(
     })
     if (!splitIsValid(projectDays, available - projectDays, available))
       return { success: false, error: t("errSplit", { n: available }) }
+    if (!otherIsValid(otherDays, available - projectDays))
+      return {
+        success: false,
+        error: t("errOther", { n: available - projectDays }),
+      }
     const { error } = await supabase.from("kpi_day_allocations").upsert(
       {
         user_id: userId,
@@ -758,6 +822,7 @@ export async function saveDayAllocation(
         month,
         project_days: projectDays,
         internal_days: available - projectDays,
+        other_days: otherDays,
         updated_by: me.id,
         updated_at: new Date().toISOString(),
       },
