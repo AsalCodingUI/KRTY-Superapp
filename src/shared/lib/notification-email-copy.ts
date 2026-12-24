@@ -125,7 +125,7 @@ const LINES: Record<string, string[]> = {
     "Info kecil biar kita semua tetap di jadwal yang sama.",
   ],
   kpi_scored: [
-    "Makasih banyak udah kerja keras di project ini!",
+    "Makasih banyak udah kerja keras!",
     "Lihat rinciannya yuk, ada yang patut kamu banggain di situ.",
   ],
 }

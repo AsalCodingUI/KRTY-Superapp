@@ -9,7 +9,7 @@ export default async function DashboardLayout({
 }) {
   const locale = await getLocale()
   return (
-    <I18nScope messages={getClientMessages(locale, ["dashboard"])}>
+    <I18nScope messages={getClientMessages(locale, ["dashboard", "kpi"])}>
       {children}
     </I18nScope>
   )

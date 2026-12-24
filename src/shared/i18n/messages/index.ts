@@ -7,6 +7,7 @@ import { leave } from "./leave"
 import { calendar } from "./calendar"
 import { teams } from "./teams"
 import { performance } from "./performance"
+import { kpi } from "./kpi"
 import { projects } from "./projects"
 import { settings } from "./settings"
 import { policies } from "./policies"
@@ -44,6 +45,7 @@ export const messages = {
   calendar,
   teams,
   performance,
+  kpi,
   projects,
   settings,
   policies,

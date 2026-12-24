@@ -59,9 +59,16 @@ const TICKS = 41
 
 /**
  * The final score as a half-circle of ticks, lit up to the score (like
- * the 360 rating scale).
+ * the 360 rating scale). Also used by the monthly KPI.
  */
-function ScoreGauge({ score }: { score: number | null }) {
+export function ScoreGauge({
+  score,
+  value,
+}: {
+  score: number | null
+  /** The score as text, when it isn't a whole number ("78,7"). */
+  value?: string
+}) {
   const t = useT("performance")
   return (
     <div className="relative h-[128px] w-[232px] shrink-0">
@@ -91,7 +98,7 @@ function ScoreGauge({ score }: { score: number | null }) {
       </svg>
       <div className="absolute inset-x-0 bottom-1 flex flex-col items-center">
         <span className="text-heading text-5xl leading-none font-normal tracking-tight tabular-nums">
-          {score === null ? <EmptyValue /> : Math.round(score)}
+          {score === null ? <EmptyValue /> : (value ?? Math.round(score))}
         </span>
         <span className="text-muted-foreground mt-1.5 text-xs">
           {t("finalScore")}

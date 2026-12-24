@@ -9,6 +9,7 @@ import {
   KPI_PARTS,
   type KpiParts,
 } from "@/entities/performance/lib/kpi"
+import { usesMonthlyKpi } from "@/entities/performance/lib/kpi-monthly"
 import { useEmployeeKpi } from "@/page-slices/performance/ui/kpi/use-employee-kpi"
 import { Ring } from "@/page-slices/performance/ui/kpi/MyKpiView"
 import { periodLabel } from "@/page-slices/performance/ui/kpi/period"
@@ -16,23 +17,31 @@ import { RatingChip } from "@/page-slices/performance/ui/kpi/RatingChip"
 import { useT } from "@/shared/i18n/client"
 import type { EmployeeDashboardData } from "../actions/dashboard-employee-actions"
 import { HomeCard, HomeIconLink } from "./home-card"
+import { MonthlyHomeKpiCard } from "./MonthlyHomeKpiCard"
+
+type HomeKpiCardProps = {
+  userId: string
+  /** "2026-Q4" or "2026-All", as the home page's filter. */
+  period: string
+  /** Computed with the page, so the card needs no request after hydration. */
+  initial?: EmployeeDashboardData["kpi"]
+}
+
+/** The member's KPI for the period: monthly from 2027, else the old score. */
+export function HomeKpiCard(props: HomeKpiCardProps) {
+  return usesMonthlyKpi(props.period) ? (
+    <MonthlyHomeKpiCard userId={props.userId} period={props.period} />
+  ) : (
+    <QuarterHomeKpiCard {...props} />
+  )
+}
 
 /**
  * The member's KPI on the home page, in the Kinerja page's language: the
  * final score with its rating and what to focus on, then the three parts
  * as small rings against their targets.
  */
-export function HomeKpiCard({
-  userId,
-  period,
-  initial,
-}: {
-  userId: string
-  /** "2026-Q4" or "2026-All", as the home page's filter. */
-  period: string
-  /** Computed with the page, so the card needs no request after hydration. */
-  initial?: EmployeeDashboardData["kpi"]
-}) {
+function QuarterHomeKpiCard({ userId, period, initial }: HomeKpiCardProps) {
   const t = useT("dashboard")
   const tp = useT("performance")
   const { data, isLoading } = useEmployeeKpi(userId, period, initial)

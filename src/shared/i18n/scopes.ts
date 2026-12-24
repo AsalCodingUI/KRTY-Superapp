@@ -23,6 +23,8 @@ export const ROUTE_NAMESPACES = [
   "contracts",
   "finance",
   "invoices",
+  // The home page and /performance.
+  "kpi",
   "leads",
   "processes",
   "sales",

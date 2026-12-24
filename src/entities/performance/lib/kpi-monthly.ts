@@ -1,0 +1,377 @@
+/**
+ * The monthly KPI, used from January 2027 (kpi.ts scores the quarters before
+ * it). Every screen computes through these helpers so the numbers agree.
+ *
+ * - Two modes: project (client work) and internal (no project). Each has its
+ *   own KPIs per role, scored 1–5 (3 = on target), weights summing to 100.
+ * - A KPI without a score isn't assessed that month: its weight goes to the
+ *   others in the same mode.
+ * - Work = the two modes, weighted by the days worked in each. A mode without
+ *   days doesn't count.
+ * - Final = 20 x (0.8 x work + 0.2 x attitude) + bonus, capped at 100.
+ * - A quarter is the average of its published months.
+ */
+
+import type { MessageKey } from "@/shared/i18n/messages"
+
+/** A key of the "kpi" namespace; screens translate it at render. */
+type KpiKey = MessageKey<"kpi">
+
+export const KPI_ROLES = ["uiux", "brand", "pm", "webflow"] as const
+export type KpiRole = (typeof KPI_ROLES)[number]
+
+/** Role names, the same in both languages (like the job titles). */
+export const KPI_ROLE_LABELS: Record<KpiRole, string> = {
+  uiux: "UI/UX Designer",
+  brand: "Brand Designer",
+  pm: "Project Manager",
+  webflow: "Webflow Developer",
+}
+
+const ROLE_BY_JOB_TITLE: Record<string, KpiRole> = {
+  Designer: "uiux",
+  "Project Manager": "pm",
+  "Web Developer": "webflow",
+}
+
+export function isKpiRole(value: unknown): value is KpiRole {
+  return KPI_ROLES.includes(value as KpiRole)
+}
+
+/** The role someone is scored on: their own setting, else their job title's. */
+export function kpiRoleOf(person: {
+  kpi_role?: string | null
+  job_title?: string | null
+}): KpiRole | null {
+  if (isKpiRole(person.kpi_role)) return person.kpi_role
+  return ROLE_BY_JOB_TITLE[person.job_title ?? ""] ?? null
+}
+
+// --- KPI list -----------------------------------------------------------------
+
+export const KPI_MODES = ["project", "internal"] as const
+export type KpiMode = (typeof KPI_MODES)[number]
+
+export type KpiDefinition = {
+  key: string
+  weight: number
+  label: KpiKey
+  target: KpiKey
+}
+
+const def = (
+  key: string,
+  weight: number,
+  label: KpiKey,
+  target: KpiKey,
+): KpiDefinition => ({ key, weight, label, target })
+
+export const KPI_DEFINITIONS: Record<
+  KpiRole,
+  Record<KpiMode, KpiDefinition[]>
+> = {
+  uiux: {
+    project: [
+      def("quality", 35, "kDesignQuality", "tRubric"),
+      def("on_time", 25, "kOnTime", "tDeadlines"),
+      def("own_revision", 15, "kOwnRevision", "tOwnRevision"),
+      def("handoff", 15, "kHandoff", "tHandoff"),
+      def("client_satisfaction", 10, "kClientHappy", "tSurvey"),
+    ],
+    internal: [
+      def("output", 40, "kCaseStudies", "tCaseStudiesUiux"),
+      def("output_quality", 35, "kCaseStudyQuality", "tRubricPublish"),
+      def("schedule", 15, "kSchedule", "tSchedule"),
+      def("studio_asset", 10, "kStudioAsset", "tAssetUiux"),
+    ],
+  },
+  brand: {
+    project: [
+      def("quality", 35, "kConceptQuality", "tRubric"),
+      def("on_time", 25, "kOnTime", "tDeadlines"),
+      def("final_files", 15, "kFinalFiles", "tFinalFiles"),
+      def("own_revision", 15, "kOwnRevision", "tOwnRevision"),
+      def("client_satisfaction", 10, "kClientHappy", "tSurvey"),
+    ],
+    internal: [
+      def("output", 40, "kCaseStudies", "tCaseStudiesBrand"),
+      def("output_quality", 35, "kWorkQuality", "tRubricPublish"),
+      def("schedule", 15, "kSchedule", "tSchedule"),
+      def("studio_asset", 10, "kStudioAsset", "tAssetBrand"),
+    ],
+  },
+  pm: {
+    project: [
+      def("on_time", 25, "kOnTime", "tMilestones"),
+      def("hours", 20, "kHours", "tHours"),
+      def("brief_quality", 15, "kBriefs", "tBriefs"),
+      def("client_comms", 15, "kClientComms", "tClientComms"),
+      def("client_satisfaction", 15, "kClientHappy", "tSurvey"),
+      def("invoicing", 10, "kInvoicing", "tInvoicing"),
+    ],
+    internal: [
+      def("output", 35, "kSops", "tSops"),
+      def("lead_followup", 30, "kLeads", "tLeads"),
+      def("retro", 20, "kRetro", "tRetro"),
+      def("case_study_support", 15, "kCaseSupport", "tCaseSupport"),
+    ],
+  },
+  webflow: {
+    project: [
+      def("build_accuracy", 30, "kBuildAccuracy", "tRubric"),
+      def("on_time", 25, "kOnTime", "tDeadlines"),
+      def("technical", 20, "kTechnical", "tTechnical"),
+      def("post_launch_bugs", 15, "kBugs", "tBugs"),
+      def("client_handoff", 10, "kClientHandoff", "tClientHandoff"),
+    ],
+    internal: [
+      def("output", 40, "kTemplates", "tTemplates"),
+      def("output_quality", 30, "kBuildQuality", "tBuildQuality"),
+      def("site_care", 20, "kSiteCare", "tSiteCare"),
+      def("exploration", 10, "kExploration", "tExploration"),
+    ],
+  },
+}
+
+/** Do a mode's weights add up to 100? */
+export function weightsAreValid(items: { weight: number }[]) {
+  return items.reduce((sum, i) => sum + i.weight, 0) === 100
+}
+
+// --- scoring --------------------------------------------------------------------
+
+export const MAX_BONUS = 5
+
+/** 1–5, whole numbers only. */
+export function isKpiScore(value: unknown): value is number {
+  return Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 5
+}
+
+export type ScoredItem = {
+  mode: KpiMode
+  weight: number
+  score: number | null
+}
+
+/** A mode's 1–5 score over its scored KPIs; null when none is. */
+export function modeScore(items: { weight: number; score: number | null }[]) {
+  let weighted = 0
+  let weights = 0
+  for (const item of items) {
+    if (item.score === null) continue
+    weighted += item.score * item.weight
+    weights += item.weight
+  }
+  return weights > 0 ? weighted / weights : null
+}
+
+/** What still keeps a month from having a final score. */
+export type MonthGap = "days" | KpiMode | "attitude"
+
+export type MonthResult = {
+  /** 1–5 per mode; null when it has no score or no days. */
+  project: number | null
+  internal: number | null
+  /** Share of the month spent on projects, 0–1; null without days. */
+  projectShare: number | null
+  /** 1–5. */
+  work: number | null
+  /** 0–100, unrounded. */
+  final: number | null
+  gaps: MonthGap[]
+}
+
+export function monthResult({
+  projectDays,
+  internalDays,
+  items,
+  attitude,
+  bonus = 0,
+}: {
+  projectDays: number
+  internalDays: number
+  items: ScoredItem[]
+  attitude: number | null
+  bonus?: number
+}): MonthResult {
+  const days = { project: projectDays, internal: internalDays }
+  const total = projectDays + internalDays
+  const scores = {
+    project:
+      projectDays > 0
+        ? modeScore(items.filter((i) => i.mode === "project"))
+        : null,
+    internal:
+      internalDays > 0
+        ? modeScore(items.filter((i) => i.mode === "internal"))
+        : null,
+  }
+
+  const gaps: MonthGap[] = []
+  if (total <= 0) gaps.push("days")
+  for (const mode of KPI_MODES)
+    if (days[mode] > 0 && scores[mode] === null) gaps.push(mode)
+  if (attitude === null) gaps.push("attitude")
+
+  const workKnown =
+    total > 0 && KPI_MODES.every((m) => days[m] <= 0 || scores[m] !== null)
+  const work = workKnown
+    ? KPI_MODES.reduce(
+        (sum, m) => sum + (days[m] / total) * (scores[m] ?? 0),
+        0,
+      )
+    : null
+  const extra = Math.min(MAX_BONUS, Math.max(0, bonus))
+  return {
+    ...scores,
+    projectShare: total > 0 ? projectDays / total : null,
+    work,
+    final:
+      work === null || attitude === null
+        ? null
+        : Math.min(100, 20 * (0.8 * work + 0.2 * attitude) + extra),
+    gaps,
+  }
+}
+
+/** The average of the months that have a score; null when none has. */
+export function averageScore(finals: (number | null)[]) {
+  const known = finals.filter((f): f is number => f !== null)
+  return known.length
+    ? known.reduce((sum, f) => sum + f, 0) / known.length
+    : null
+}
+
+export type CategoryTone = "success" | "info" | "warning" | "destructive"
+
+/** Best first. Everything exactly on target (all 3s) is 60, all 4s is 80. */
+export const KPI_CATEGORIES: {
+  min: number
+  label: KpiKey
+  tone: CategoryTone
+}[] = [
+  { min: 80, label: "catAbove", tone: "success" },
+  { min: 60, label: "catOnTarget", tone: "info" },
+  { min: 45, label: "catBelow", tone: "warning" },
+  { min: -Infinity, label: "catPlan", tone: "destructive" },
+]
+
+/** One decimal, as shown. */
+export function roundScore(score: number) {
+  return Math.round((score + Number.EPSILON) * 10) / 10
+}
+
+/** By the score as shown, so 79.96 (shown as 80.0) reads as 80. */
+export function categoryFor(score: number | null) {
+  if (score === null) return null
+  const shown = roundScore(score)
+  return (
+    KPI_CATEGORIES.find((c) => shown >= c.min) ??
+    KPI_CATEGORIES[KPI_CATEGORIES.length - 1]
+  )
+}
+
+// --- periods ----------------------------------------------------------------------
+
+/** First month scored this way; the quarters before keep the old score. */
+export const MONTHLY_KPI_START = "2027-01"
+/** The last quarter on the old score. */
+export const LAST_OLD_KPI_QUARTER = "2026-Q4"
+/** Trial months: scored and shown, not used for bonuses yet. */
+const TRIAL_MONTHS = ["2027-01", "2027-02", "2027-03"]
+
+export const isTrialMonth = (month: string) => TRIAL_MONTHS.includes(month)
+
+/** Is this period ("2027-Q1", "2027-All") scored monthly? */
+export function usesMonthlyKpi(scope: string) {
+  return (
+    /^\d{4}-(Q[1-4]|All)$/.test(scope) &&
+    scope.slice(0, 4) >= MONTHLY_KPI_START.slice(0, 4)
+  )
+}
+
+export const isMonth = (value: unknown): value is string =>
+  typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+
+/** "2027-02" → "2027-Q1". */
+export function quarterOfMonth(month: string) {
+  return `${month.slice(0, 4)}-Q${Math.ceil(Number(month.slice(5)) / 3)}`
+}
+
+/** The months of "2027-Q1" (three) or "2027-All" (twelve). */
+export function monthsOf(scope: string) {
+  const [year, part] = scope.split("-")
+  const first = part === "All" ? 1 : (Number(part.slice(1)) - 1) * 3 + 1
+  return Array.from(
+    { length: part === "All" ? 12 : 3 },
+    (_, i) => `${year}-${String(first + i).padStart(2, "0")}`,
+  )
+}
+
+// --- working days --------------------------------------------------------------------
+
+export type MonthWeek = {
+  /** First day of the week inside the month (yyyy-mm-dd): the row's key. */
+  start: string
+  end: string
+  /** Its Mondays to Fridays inside the month. */
+  weekdays: string[]
+}
+
+/** A month's weeks (Monday first), cut at the month's edges; a cut-off with
+ *  only a weekend is left out. */
+export function weeksOf(month: string): MonthWeek[] {
+  const [year, m] = month.split("-").map(Number)
+  const last = new Date(Date.UTC(year, m, 0)).getUTCDate()
+  const weeks: MonthWeek[] = []
+  let current: MonthWeek | null = null
+  for (let day = 1; day <= last; day++) {
+    const weekday = new Date(Date.UTC(year, m - 1, day)).getUTCDay()
+    const date = `${month}-${String(day).padStart(2, "0")}`
+    if (!current || weekday === 1) {
+      current = { start: date, end: date, weekdays: [] }
+      weeks.push(current)
+    }
+    current.end = date
+    if (weekday !== 0 && weekday !== 6) current.weekdays.push(date)
+  }
+  return weeks.filter((w) => w.weekdays.length > 0)
+}
+
+/** Working days someone has in a week: no holidays, no leave, and not before
+ *  they joined. */
+export function availableDays(
+  week: MonthWeek,
+  {
+    holidays,
+    leave,
+    joinDate,
+  }: {
+    holidays: ReadonlySet<string>
+    /** Approved leave, inclusive (yyyy-mm-dd). */
+    leave: { start: string; end: string }[]
+    joinDate: string | null
+  },
+) {
+  return week.weekdays.filter(
+    (day) =>
+      !holidays.has(day) &&
+      !(joinDate && day < joinDate) &&
+      !leave.some((l) => day >= l.start && day <= l.end),
+  ).length
+}
+
+/** Half days are allowed; project + internal must fill the week. */
+export function splitIsValid(
+  projectDays: number,
+  internalDays: number,
+  available: number,
+) {
+  const half = (n: number) => n >= 0 && Number.isInteger(n * 2)
+  return (
+    available > 0 &&
+    half(projectDays) &&
+    half(internalDays) &&
+    projectDays + internalDays === available
+  )
+}

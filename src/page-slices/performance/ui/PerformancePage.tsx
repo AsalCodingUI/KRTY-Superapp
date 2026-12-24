@@ -11,8 +11,16 @@ import { useUserProfile } from "@/shared/hooks/useUserProfile"
 import { canManageByRole } from "@/shared/lib/roles"
 import { useT } from "@/shared/i18n/client"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { accessLevel } from "@/shared/config/access"
+import {
+  monthsOf,
+  usesMonthlyKpi,
+} from "@/entities/performance/lib/kpi-monthly"
+import { todayJakarta } from "@/entities/performance/lib/kpi-phases"
+import { MonthlyKpiView } from "./kpi/monthly/MonthlyKpiView"
+import { MonthlyTeamList } from "./kpi/monthly/MonthlyTeamList"
 import { MyKpiView } from "./kpi/MyKpiView"
-import { normalizePeriod, periodYears } from "./kpi/period"
+import { currentQuarter, normalizePeriod, periodYears } from "./kpi/period"
 import { TeamKpiList } from "./kpi/TeamKpiList"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -52,28 +60,55 @@ const CompetencyLibrary = dynamic(
   { loading },
 )
 
-type Tab = "kpi" | "360-review" | "one-on-one" | "competency-library"
+const DayAllocations = dynamic(
+  () => import("./kpi/monthly/DayAllocations").then((m) => m.DayAllocations),
+  { loading },
+)
+
+type Tab = "kpi" | "days" | "360-review" | "one-on-one" | "competency-library"
 
 const TABS: readonly Tab[] = [
   "kpi",
+  "days",
   "360-review",
   "one-on-one",
   "competency-library",
 ]
 
+/** The year's current quarter, or its first when it isn't this year. */
+function quarterIn(year: string) {
+  const now = currentQuarter()
+  return now.startsWith(year) ? now : `${year}-Q1`
+}
+
+/** The month asked for if it's in the quarter, else the current or first. */
+function monthIn(quarter: string, asked: string | null) {
+  const months = monthsOf(quarter)
+  const now = todayJakarta().slice(0, 7)
+  return (
+    months.find((m) => m === asked) ??
+    months.find((m) => m === now) ??
+    months[0]
+  )
+}
+
 /**
  * Performance: KPI, 360 review and 1:1. A lead scores their team in the
  * project's "Penilaian" page.
  * One period filter for every tab, kept in the URL (?period=2026-Q4).
+ * Periods from 2027 use the monthly KPI (kpi/monthly), which adds the
+ * working days tab for PMs and stakeholders.
  */
 export function PerformancePage() {
   const t = useT("performance")
+  const tk = useT("kpi")
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { profile, loading } = useUserProfile()
   const isAdmin = canManageByRole(profile?.role)
-  const period = normalizePeriod(searchParams.get("period"))
+  const monthly = usesMonthlyKpi(normalizePeriod(searchParams.get("period")))
+  const fillsDays = monthly && accessLevel(profile) !== "employee"
 
   const { activeTab, setActiveTab } = useTabRoute<Tab>({
     basePath: "/performance",
@@ -81,17 +116,30 @@ export function PerformancePage() {
     defaultTab: "kpi",
     preserveQuery: true,
   })
+  const chosen = normalizePeriod(searchParams.get("period"))
+  // Working days go by month, so that tab needs a quarter.
+  const period =
+    activeTab === "days" && chosen.endsWith("All")
+      ? quarterIn(chosen.slice(0, 4))
+      : chosen
   // A new tab or period settles in (switch-enter.tsx).
   const contentRef = useSwitchEnter(`${activeTab}:${period}`)
 
   const setPeriod = (value: string) => {
     const params = new URLSearchParams(searchParams.toString())
     params.set("period", value)
+    params.delete("month")
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false })
+  }
+  const setMonth = (value: string) => {
+    const params = new URLSearchParams(searchParams.toString())
+    params.set("month", value)
     router.replace(`${pathname}?${params.toString()}`, { scroll: false })
   }
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "kpi", label: isAdmin ? t("teamKpi") : t("myKpi") },
+    ...(fillsDays ? [{ value: "days" as Tab, label: tk("tabDays") }] : []),
     ...(isAdmin ? [{ value: "360-review" as Tab, label: t("tab360") }] : []),
     // Members get 360 and 1:1 as cards on their KPI page.
     ...(isAdmin
@@ -124,6 +172,7 @@ export function PerformancePage() {
                 value={period}
                 onChange={setPeriod}
                 years={periodYears()}
+                hideAll={tab === "days"}
               />
             )}
           </>
@@ -162,7 +211,13 @@ export function PerformancePage() {
         >
           {tab === "kpi" &&
             (isAdmin ? (
-              <TeamKpiList scope={period} />
+              monthly ? (
+                <MonthlyTeamList scope={period} />
+              ) : (
+                <TeamKpiList scope={period} />
+              )
+            ) : monthly ? (
+              <MonthlyKpiView userId={profile.id} scope={period} />
             ) : (
               <MyKpiView
                 userId={profile.id}
@@ -176,6 +231,13 @@ export function PerformancePage() {
                 }
               />
             ))}
+          {tab === "days" && (
+            <DayAllocations
+              scope={period}
+              month={monthIn(period, searchParams.get("month"))}
+              onMonthChange={setMonth}
+            />
+          )}
           {tab === "360-review" && <ReviewMonitoring period={period} />}
           {tab === "one-on-one" && <OneOnOne period={period} />}
           {tab === "competency-library" && isAdmin && <CompetencyLibrary />}

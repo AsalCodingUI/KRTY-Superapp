@@ -11,6 +11,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip"
 import { RATINGS, type RatingTone } from "@/entities/performance/lib/kpi"
+import { KPI_CATEGORIES } from "@/entities/performance/lib/kpi-monthly"
+import { CategoryChip } from "@/page-slices/performance/ui/kpi/monthly/CategoryChip"
+import { useKpiFormat } from "@/page-slices/performance/ui/kpi/monthly/format"
 import { cn } from "@/lib/utils"
 import { periodLabel } from "@/page-slices/performance/ui/kpi/period"
 import { RatingChip } from "@/page-slices/performance/ui/kpi/RatingChip"
@@ -44,19 +47,42 @@ const DIST_KEYS = [
 /**
  * The team's KPI on the stakeholder home, in the Kinerja page's language:
  * the average with its rating, how the team spreads over the rating bands,
- * and who needs attention. Figures are from the latest quarter with scores.
+ * and who needs attention. Figures are from the latest quarter with scores:
+ * the monthly KPI once 2027 has published ones, else the old score.
  */
 export function TeamKpiCard({ data }: { data: AdminDashboardData }) {
   const t = useT("dashboard")
   const tp = useT("performance")
-  const avg = data.teamMetrics.avgTeamPerformance
-  const quarter = data.teamMetrics.performanceQuarter
-  const bands = RATINGS.map((r, i) => ({
-    ...r,
-    count: data.performanceDistribution[DIST_KEYS[i]],
-  }))
+  const tk = useT("kpi")
+  const f = useKpiFormat()
+  const monthly = data.monthlyKpi
+  const avg = monthly ? monthly.average : data.teamMetrics.avgTeamPerformance
+  const quarter = monthly
+    ? monthly.quarter
+    : data.teamMetrics.performanceQuarter
+  const bands: { label: string; tone: RatingTone; count: number }[] = monthly
+    ? KPI_CATEGORIES.map((c, i) => ({
+        label: tk(c.label),
+        tone: c.tone,
+        count: monthly.counts[i],
+      }))
+    : RATINGS.map((r, i) => ({
+        label: tp(r.label),
+        tone: r.tone,
+        count: data.performanceDistribution[DIST_KEYS[i]],
+      }))
   const rated = bands.reduce((s, b) => s + b.count, 0)
-  const attention = data.employeesNeedingAttention
+  const attention = monthly
+    ? monthly.attention
+    : data.employeesNeedingAttention.map((e) => ({
+        id: e.employee_id,
+        name: e.employee_name,
+        avatar: e.employee_avatar,
+        jobTitle: e.employee_job_title,
+        score: e.overall_percentage,
+      }))
+  const chip = (score: number | null) =>
+    monthly ? <CategoryChip score={score} /> : <RatingChip score={score} />
 
   return (
     <HomeCard
@@ -75,9 +101,15 @@ export function TeamKpiCard({ data }: { data: AdminDashboardData }) {
         <p className="text-muted-foreground text-meta">{t("adminAvgScore")}</p>
         <div className="flex items-center gap-2.5">
           <span className="text-heading text-kpi leading-none font-normal tabular-nums">
-            {avg === null ? <EmptyValue /> : Math.round(avg)}
+            {avg === null ? (
+              <EmptyValue />
+            ) : monthly ? (
+              f.final(avg)
+            ) : (
+              Math.round(avg)
+            )}
           </span>
-          <RatingChip score={avg} />
+          {chip(avg)}
         </div>
       </div>
 
@@ -98,7 +130,7 @@ export function TeamKpiCard({ data }: { data: AdminDashboardData }) {
                     }
                   />
                   <TooltipContent>
-                    {tp(b.label)} · {b.count}
+                    {b.label} · {b.count}
                   </TooltipContent>
                 </Tooltip>
               ))}
@@ -115,7 +147,7 @@ export function TeamKpiCard({ data }: { data: AdminDashboardData }) {
                     aria-hidden
                     className={cn("size-1.5 rounded-full", BAND[b.tone])}
                   />
-                  {tp(b.label)}
+                  {b.label}
                   <span className="text-foreground tabular-nums">
                     {b.count}
                   </span>
@@ -138,17 +170,17 @@ export function TeamKpiCard({ data }: { data: AdminDashboardData }) {
         ) : (
           attention.slice(0, 3).map((e) => (
             <HomeRow
-              key={e.employee_id}
-              href={`${employeeHref({ id: e.employee_id, full_name: e.employee_name })}?period=${encodeURIComponent(quarter)}`}
+              key={e.id}
+              href={`${employeeHref({ id: e.id, full_name: e.name })}?period=${encodeURIComponent(quarter)}`}
               leading={
                 <Avatar size="md">
-                  <AvatarImage src={e.employee_avatar || undefined} />
-                  <AvatarFallback>{e.employee_name?.[0] || "?"}</AvatarFallback>
+                  <AvatarImage src={e.avatar || undefined} />
+                  <AvatarFallback>{e.name?.[0] || "?"}</AvatarFallback>
                 </Avatar>
               }
-              title={e.employee_name}
-              subtitle={e.employee_job_title}
-              trailing={<RatingChip score={e.overall_percentage} />}
+              title={e.name}
+              subtitle={e.jobTitle}
+              trailing={chip(e.score)}
             />
           ))
         )}

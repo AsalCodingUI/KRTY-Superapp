@@ -1,5 +1,6 @@
 // Plain server module, not "use server": only the dashboard page calls it,
 // with the viewer it already resolved, so it isn't exposed as an action.
+import { usesMonthlyKpi } from "@/entities/performance/lib/kpi-monthly"
 import {
   getEmployeeKpi,
   type EmployeeKpi,
@@ -132,7 +133,10 @@ export async function getEmployeeDashboardData(
       ownReviewsResult,
     ] = await Promise.all([
       // A failure only costs the head start: the card fetches it itself.
-      getEmployeeKpi(profile.id, kpiScope).catch(() => null),
+      // The monthly KPI card (from 2027) loads its own.
+      usesMonthlyKpi(kpiScope)
+        ? null
+        : getEmployeeKpi(profile.id, kpiScope).catch(() => null),
 
       supabase
         .from("leave_requests")
