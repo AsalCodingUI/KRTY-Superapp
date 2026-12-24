@@ -42,12 +42,13 @@ export function MonthlyHomeKpiCard({
     ? data.data.months.filter((m) => m.publishedAt)
     : []
   const month = published.at(-1)
-  const quarterScore =
+  const quarter =
     data?.success && month
-      ? (data.data.quarters.find(
+      ? data.data.quarters.find(
           (q) => q.quarter === quarterOfMonth(month.month),
-        )?.score ?? null)
-      : null
+        )
+      : undefined
+  const quarterScore = quarter?.score ?? null
   const parts = [
     { label: tk("modeProject"), value: month?.result.project ?? null },
     { label: tk("modeInternal"), value: month?.result.internal ?? null },
@@ -94,7 +95,9 @@ export function MonthlyHomeKpiCard({
                   : [
                       tk("homeCaption", { month: f.month(month.month) }),
                       quarterScore !== null &&
-                        tk("homeAverage", { score: f.final(quarterScore) }),
+                        tk(quarter?.provisional ? "homeSoFar" : "homeAverage", {
+                          score: f.final(quarterScore),
+                        }),
                     ]
                       .filter(Boolean)
                       .join(" · ")}

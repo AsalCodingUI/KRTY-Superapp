@@ -237,6 +237,14 @@ export function MonthlyTeamList({ scope }: { scope: string }) {
               ))}
               <span className="text-foreground text-right tabular-nums">
                 {row.average === null ? <EmptyValue /> : f.final(row.average)}
+                {row.quarters.some((q) => q.provisional) && (
+                  <span
+                    className="text-tertiary-foreground text-meta block"
+                    title={t("provisionalHint")}
+                  >
+                    {t("provisional")}
+                  </span>
+                )}
               </span>
               <div className="hidden min-w-0 md:block">
                 <CategoryChip score={row.average} />

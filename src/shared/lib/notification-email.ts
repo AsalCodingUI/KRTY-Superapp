@@ -30,6 +30,7 @@ export const EMAIL_GROUPS = {
     "kpi_scored",
     "kpi_dispute",
     "kpi_brief",
+    "kpi_reminder",
   ],
   announcements: ["announcement_urgent"],
   // Email only: Monday's summary of the week (lib/jobs/weekly-digest.ts).

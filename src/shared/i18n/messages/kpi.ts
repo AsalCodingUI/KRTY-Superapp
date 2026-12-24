@@ -106,6 +106,10 @@ const id = {
   readyStaff: "Nilai {month} siap diterbitkan.",
   publishedOn: "Terbit {date}",
   quarterAverage: "Nilai {quarter} {score}, {n} dari 3 bulan",
+  quarterSoFar: "Nilai sementara {quarter} {score}, {n} dari 3 bulan",
+  provisional: "Sementara",
+  provisionalHint:
+    "Belum semua bulan di kuartal ini terbit nilainya, jadi angkanya masih bisa berubah.",
   quarter: "Kuartal",
   quarterTitle: "Nilai {quarter}",
   quarterMonths: "Rata-rata bulanan",
@@ -390,6 +394,7 @@ const id = {
   homeEmpty: "Belum ada nilai yang terbit di periode ini.",
   homeCaption: "Nilai {month}",
   homeAverage: "Nilai kuartal {score}",
+  homeSoFar: "Nilai kuartal sementara {score}",
 
   // Errors
   errLogin: "Masuk dulu ya",
@@ -521,6 +526,10 @@ const en: Record<keyof typeof id, string> = {
   readyStaff: "The {month} score is ready to publish.",
   publishedOn: "Published {date}",
   quarterAverage: "{quarter} score {score}, {n} of 3 months",
+  quarterSoFar: "{quarter} score so far {score}, {n} of 3 months",
+  provisional: "So far",
+  provisionalHint:
+    "Not every month of this quarter is published yet, so the score can still change.",
   quarter: "Quarter",
   quarterTitle: "{quarter} score",
   quarterMonths: "Monthly average",
@@ -795,6 +804,7 @@ const en: Record<keyof typeof id, string> = {
   homeEmpty: "No published score in this period yet.",
   homeCaption: "{month} score",
   homeAverage: "Quarter score {score}",
+  homeSoFar: "Quarter score so far {score}",
 
   errLogin: "Sign in first",
   errAccess: "You can't see this score",

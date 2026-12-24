@@ -12,7 +12,10 @@ import {
 } from "@/components/ui/tooltip"
 import { RATINGS, type RatingTone } from "@/entities/performance/lib/kpi"
 import { KPI_CATEGORIES } from "@/entities/performance/lib/kpi-monthly"
-import { CategoryChip } from "@/page-slices/performance/ui/kpi/monthly/CategoryChip"
+import {
+  CategoryChip,
+  ProvisionalBadge,
+} from "@/page-slices/performance/ui/kpi/monthly/CategoryChip"
 import { useKpiFormat } from "@/page-slices/performance/ui/kpi/monthly/format"
 import { cn } from "@/lib/utils"
 import { periodLabel } from "@/page-slices/performance/ui/kpi/period"
@@ -110,6 +113,7 @@ export function TeamKpiCard({ data }: { data: AdminDashboardData }) {
             )}
           </span>
           {chip(avg)}
+          {monthly?.provisional && <ProvisionalBadge />}
         </div>
       </div>
 

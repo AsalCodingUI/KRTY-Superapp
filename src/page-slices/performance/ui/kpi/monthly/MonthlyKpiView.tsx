@@ -44,7 +44,7 @@ import { MyOneOnOneCard } from "../../meeting/MyOneOnOne"
 import { My360Actions, Their360Actions } from "../../review/MyReview"
 import { ScoreGauge } from "../MyKpiView"
 import { quarterShort } from "../period"
-import { CategoryChip, TrialBadge } from "./CategoryChip"
+import { CategoryChip, ProvisionalBadge, TrialBadge } from "./CategoryChip"
 import { DisputeButton, DisputesCard } from "./Disputes"
 import { useKpiFormat } from "./format"
 import { briefHref, InternalCard, daysIn } from "./InternalWork"
@@ -237,6 +237,7 @@ function QuarterCard({
   return (
     <HomeCard
       title={t("quarterTitle", { quarter: quarterShort(id) })}
+      badge={quarter?.provisional && <ProvisionalBadge />}
       actions={
         <span className="text-heading text-stat tabular-nums">
           {quarter?.score == null ? <EmptyValue /> : f.final(quarter.score)}
@@ -374,9 +375,10 @@ function Hero({
   const { final, work } = month.result
   const quarter = quarterShort(quarterOfMonth(month.month))
   const done = kpi.months.filter((m) => m.publishedAt)
-  const average =
-    kpi.quarters.find((q) => q.quarter === quarterOfMonth(month.month))
-      ?.score ?? null
+  const quarterKpi = kpi.quarters.find(
+    (q) => q.quarter === quarterOfMonth(month.month),
+  )
+  const average = quarterKpi?.score ?? null
   const ready = final !== null && month.weeksMissing === 0
 
   const bonus = month.bonuses.reduce((sum, b) => sum + b.points, 0)
@@ -431,7 +433,7 @@ function Hero({
         </p>
         {average !== null && (
           <p className="text-muted-foreground text-meta">
-            {t("quarterAverage", {
+            {t(quarterKpi?.provisional ? "quarterSoFar" : "quarterAverage", {
               quarter,
               score: f.final(average),
               n: done.length,
@@ -803,7 +805,7 @@ function YearOverview({ kpi }: { kpi: MonthlyKpi }) {
   return (
     <HomeCard title={t("quarterOverview")}>
       <div className="flex flex-col">
-        {kpi.quarters.map(({ quarter, score }) => {
+        {kpi.quarters.map(({ quarter, score, provisional }) => {
           const done = kpi.months.filter(
             (m) => quarterOfMonth(m.month) === quarter && m.publishedAt,
           )
@@ -812,7 +814,12 @@ function YearOverview({ kpi }: { kpi: MonthlyKpi }) {
               key={quarter}
               href={`${pathname}?period=${quarter}`}
               title={quarterShort(quarter)}
-              subtitle={t("monthsCount", { n: done.length })}
+              subtitle={[
+                t("monthsCount", { n: done.length }),
+                provisional && t("provisional"),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
               trailing={
                 <>
                   <CategoryChip score={score} />

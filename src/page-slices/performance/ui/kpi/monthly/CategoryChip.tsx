@@ -23,6 +23,21 @@ export function CategoryChip({ score }: { score: number | null }) {
 }
 
 /** Marks the months that don't count towards bonuses yet. */
+/** A quarter whose months aren't all published yet. */
+export function ProvisionalBadge() {
+  const t = useT("kpi")
+  return (
+    <Tooltip>
+      <TooltipTrigger render={<Badge variant="secondary" tabIndex={0} />}>
+        {t("provisional")}
+      </TooltipTrigger>
+      <TooltipContent className="max-w-60">
+        {t("provisionalHint")}
+      </TooltipContent>
+    </Tooltip>
+  )
+}
+
 export function TrialBadge() {
   const t = useT("kpi")
   return (

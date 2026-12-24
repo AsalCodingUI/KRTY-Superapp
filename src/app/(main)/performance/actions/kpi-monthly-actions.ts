@@ -95,6 +95,8 @@ export type MonthKpi = {
   otherDays: number
   /** Weeks whose days aren't filled in, or no longer match (new leave). */
   weeksMissing: number
+  /** They worked (or will) this month, so it gets a score. */
+  scored: boolean
   items: MonthItem[]
   attitude: number | null
   attitudeNote: string | null
@@ -111,6 +113,8 @@ export type QuarterKpi = {
   /** The 360 average (1–5); null until it's processed. */
   review360: number | null
   score: number | null
+  /** Some of its months aren't published yet, so the score can still move. */
+  provisional: boolean
 }
 
 export type MonthlyKpi = {
@@ -364,6 +368,7 @@ function buildMonth({
   let internalDays = 0
   let otherDays = 0
   let weeksMissing = 0
+  let scored = published
   for (const week of weeksOf(month)) {
     const row = byWeek.get(week.start)
     // Closed with the days it had, whatever leave was added since.
@@ -371,6 +376,7 @@ function buildMonth({
       ? null
       : availableDays(week, { holidays, leave, joinDate: person.join_date })
     if (available === 0) continue
+    scored = true
     const project = Number(row?.project_days ?? 0)
     const internal = Number(row?.internal_days ?? 0)
     projectDays += project
@@ -409,6 +415,7 @@ function buildMonth({
     internalDays,
     otherDays,
     weeksMissing,
+    scored,
     items,
     attitude,
     attitudeNote: review?.attitude_note ?? null,
@@ -488,15 +495,17 @@ function quartersOf(
   reviewOf: Awaited<ReturnType<typeof reviews360>>,
 ): QuarterKpi[] {
   return quartersIn(months.map((m) => m.month)).map((quarter) => {
-    const finals = publishedFinals(
-      months.filter((m) => quarterOfMonth(m.month) === quarter),
-    )
+    const own = months.filter((m) => quarterOfMonth(m.month) === quarter)
+    const finals = publishedFinals(own)
     const review360 = reviewOf(userId, quarter)
     return {
       quarter,
       months: averageScore(finals),
       review360,
       score: quarterScore(finals, review360),
+      provisional:
+        finals.some((n) => n !== null) &&
+        own.some((m) => m.scored && !m.publishedAt),
     }
   })
 }
