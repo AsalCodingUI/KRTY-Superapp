@@ -19,6 +19,7 @@ import {
   roundScore,
   RUBRIC_CRITERIA,
   rubricAverage,
+  otherIsValid,
   splitIsValid,
   usesMonthlyKpi,
   weeksOf,
@@ -262,6 +263,13 @@ describe("availableDays", () => {
     expect(availableDays(week, { ...none, joinDate: "2027-02-03" })).toBe(3)
   })
 
+  it("keeps the days on other tasks inside the internal days", () => {
+    expect(otherIsValid(1.5, 2)).toBe(true)
+    expect(otherIsValid(0, 0)).toBe(true)
+    expect(otherIsValid(2.5, 2)).toBe(false)
+    expect(otherIsValid(0.3, 2)).toBe(false)
+    expect(otherIsValid(-1, 2)).toBe(false)
+  })
   it("wants project and internal days to fill the week", () => {
     expect(splitIsValid(3, 2, 5)).toBe(true)
     expect(splitIsValid(2.5, 2.5, 5)).toBe(true)

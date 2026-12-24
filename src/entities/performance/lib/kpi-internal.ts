@@ -3,8 +3,10 @@
  * What the board's columns mean, the quarter's target, the stock of briefs
  * and the schedule. Tables and rules: migrations/kpi_internal_work.sql.
  *
- * - Target per quarter = base x internal days / 20. The part under one unit
- *   is a draft that's ready for review.
+ * - A card with a kind of work is a brief ("Brief KPI"). The others are
+ *   other internal tasks: scored the same way, not in the stock or target.
+ * - Target per quarter = base x (internal days - days on other tasks) / 20.
+ *   The part under one unit is a draft that's ready for review.
  * - A card counts once it's done and its rubric is 4.0 or more, in the
  *   quarter it passed, for everyone who was on it.
  * - Unfinished cards simply go on in the next quarter; that isn't late.
@@ -50,6 +52,7 @@ export type InternalBrief = RubricScores & {
   status: "todo" | "in_progress" | "paused" | "review" | "done"
   /** On the card; once it's scored, who got the credit. */
   people: string[]
+  /** Null: another internal task, not a brief. */
   output_type: OutputType | null
   /** Made from a client's project; null until someone says. */
   from_client: boolean | null
@@ -67,6 +70,10 @@ export type InternalBrief = RubricScores & {
   note: string | null
   reviewed_on: string | null
 }
+
+/** Does it count for the stock and the target ("Brief KPI")? */
+export const isBrief = (b: Pick<InternalBrief, "output_type">) =>
+  b.output_type !== null
 
 // --- the quarter's target -----------------------------------------------------------
 
@@ -94,6 +101,10 @@ const TARGETS: Record<KpiRole, Target[]> = {
   pm: [{ label: "oSopTemplate", base: 1, counts: { sop: 1, template: 1 } }],
 }
 
+/** Internal days left for briefs, after the ones on other tasks. */
+export const briefDays = (days: { internalDays: number; otherDays: number }) =>
+  Math.max(0, days.internalDays - days.otherDays)
+
 /** Two decimals: thirds of a day never add up exactly. */
 const tidy = (n: number) => Math.round(n * 100) / 100
 
@@ -110,9 +121,10 @@ export type TargetProgress = {
   met: boolean
 }
 
-/** Did this card count, in this quarter? */
+/** Did this brief count, in this quarter? */
 export function countsIn(brief: InternalBrief, quarter: string) {
   return (
+    isBrief(brief) &&
     brief.status === "done" &&
     brief.average !== null &&
     brief.average >= RUBRIC_PASS &&
@@ -121,15 +133,15 @@ export function countsIn(brief: InternalBrief, quarter: string) {
   )
 }
 
-/** A quarter's targets for these internal days, and how far their cards are. */
+/** A quarter's targets for these brief days, and how far their cards are. */
 export function targetProgress(
   role: KpiRole,
-  internalDays: number,
+  days: number,
   briefs: InternalBrief[],
   quarter: string,
 ): TargetProgress[] {
   return TARGETS[role].map(({ label, base, counts }) => {
-    const target = tidy((base * internalDays) / BASE_DAYS)
+    const target = tidy((base * days) / BASE_DAYS)
     const finished = Math.floor(target)
     const draft = target > finished
     const worth = (b: InternalBrief) =>
@@ -206,7 +218,7 @@ export const stockNeeded = (role: KpiRole) => (role === "uiux" ? 2 : 1)
 /** Someone's cards by what's happening with them. */
 export function briefsByState(briefs: InternalBrief[]) {
   return {
-    stock: briefs.filter((b) => b.status === "todo"),
+    stock: briefs.filter((b) => b.status === "todo" && isBrief(b)),
     active: briefs.filter((b) => b.status === "in_progress"),
     paused: briefs.filter((b) => b.status === "paused"),
     /** Handed in, but without a score. */
@@ -223,7 +235,7 @@ export const needsScore = (b: InternalBrief) =>
  */
 export function briefNeeds(
   role: KpiRole,
-  days: { project: number; internal: number } | null,
+  days: { project: number; internal: number; other: number } | null,
   briefs: InternalBrief[],
 ) {
   const { stock, active, paused } = briefsByState(briefs)
@@ -231,10 +243,10 @@ export function briefNeeds(
   const busy = days !== null && days.internal === 0 && days.project > 0
   return {
     busy,
-    /** Has internal days, and nothing to work on. */
+    /** Has days for a brief, and nothing to work on. */
     idle:
       days !== null &&
-      days.internal > 0 &&
+      days.internal > days.other &&
       active.length === 0 &&
       paused.length === 0,
     stock: stock.length,

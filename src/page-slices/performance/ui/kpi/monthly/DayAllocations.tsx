@@ -12,7 +12,11 @@ import { SegmentedControl } from "@/components/segmented-control"
 import { StatStrip } from "@/components/stat-strip"
 import { Input } from "@/components/ui/input"
 import { Spinner } from "@/components/ui/spinner"
-import { monthsOf, splitIsValid } from "@/entities/performance/lib/kpi-monthly"
+import {
+  monthsOf,
+  otherIsValid,
+  splitIsValid,
+} from "@/entities/performance/lib/kpi-monthly"
 import { cn } from "@/lib/utils"
 import { useT } from "@/shared/i18n/client"
 import { RiGroupLine } from "@/shared/ui/lucide-icons"
@@ -37,7 +41,62 @@ function parseDays(text: string) {
   return value === "" ? null : Number(value)
 }
 
-/** One week of one person: project days out of the days they have. */
+/** A number that saves when you leave the field; it goes back to what was
+ *  stored when it can't be saved. */
+function DayInput({
+  stored,
+  suffix,
+  warning,
+  label,
+  title,
+  onSave,
+}: {
+  stored: string
+  suffix: string
+  warning?: boolean
+  label: string
+  title?: string
+  /** Resolves to whether it was saved. */
+  onSave: (text: string) => Promise<boolean>
+}) {
+  const [text, setText] = React.useState(stored)
+  const [saving, setSaving] = React.useState(false)
+  React.useEffect(() => setText(stored), [stored])
+  return (
+    <div className="flex items-center gap-2" title={title}>
+      <Input
+        size="sm"
+        inputMode="decimal"
+        className="w-11 text-center tabular-nums"
+        value={text}
+        readOnly={saving}
+        aria-label={label}
+        aria-invalid={warning || undefined}
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => e.target.select()}
+        onBlur={async () => {
+          setSaving(true)
+          if (!(await onSave(text))) setText(stored)
+          setSaving(false)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur()
+        }}
+      />
+      <span
+        className={cn(
+          "text-meta whitespace-nowrap tabular-nums",
+          warning ? "text-warning-ink" : "text-tertiary-foreground",
+        )}
+      >
+        {suffix}
+      </span>
+    </div>
+  )
+}
+
+/** One week of one person: project days out of the days they have, and how
+ *  many of the internal ones went to other tasks than briefs. */
 function WeekCell({
   row,
   week,
@@ -50,9 +109,6 @@ function WeekCell({
   const t = useT("kpi")
   const f = useKpiFormat()
   const stored = week.projectDays === null ? "" : f.days(week.projectDays)
-  const [text, setText] = React.useState(stored)
-  const [saving, setSaving] = React.useState(false)
-  React.useEffect(() => setText(stored), [stored])
 
   if (week.available === 0)
     return <span className="text-tertiary-foreground">{t("weekOff")}</span>
@@ -63,68 +119,83 @@ function WeekCell({
         title={!week.started ? t("weekLater") : undefined}
       >
         {week.projectDays === null ? <EmptyValue /> : stored}
+        {week.otherDays > 0 && (
+          <span
+            className="text-tertiary-foreground text-meta block"
+            title={t("otherDays")}
+          >
+            {t("otherCount", { n: f.days(week.otherDays) })}
+          </span>
+        )}
       </span>
     )
 
-  const save = async () => {
-    const days = parseDays(text)
-    if (days === week.projectDays && !week.stale) return setText(stored)
-    if (
-      days !== null &&
-      !splitIsValid(days, week.available - days, week.available)
-    ) {
-      toast.error(t("errSplit", { n: week.available }))
-      return setText(stored)
-    }
-    setSaving(true)
-    const result = await saveDayAllocation(row.id, week.start, days).catch(
-      () => ({ success: false, error: t("errSave") }),
-    )
+  const save = async (project: number | null, other: number) => {
+    const result = await saveDayAllocation(
+      row.id,
+      week.start,
+      project,
+      other,
+    ).catch(() => ({ success: false, error: t("errSave") }))
     if (result.success) await onSaved()
-    else {
-      toast.error(result.error ?? t("errSave"))
-      setText(stored)
+    else toast.error(result.error ?? t("errSave"))
+    return result.success
+  }
+  const saveProject = async (text: string) => {
+    const days = parseDays(text)
+    if (days === week.projectDays && !week.stale) return false
+    if (days === null) return save(null, 0)
+    const internal = week.available - days
+    if (!splitIsValid(days, internal, week.available)) {
+      toast.error(t("errSplit", { n: week.available }))
+      return false
     }
-    setSaving(false)
+    // Fewer internal days can't hold more days on other tasks.
+    return save(days, Math.min(week.otherDays, internal))
+  }
+  const saveOther = async (text: string) => {
+    const days = parseDays(text) ?? 0
+    const internal = week.internalDays ?? 0
+    if (days === week.otherDays) return false
+    if (!otherIsValid(days, internal)) {
+      toast.error(t("errOther", { n: f.days(internal) }))
+      return false
+    }
+    return save(week.projectDays, days)
+  }
+  const names = {
+    name: row.full_name ?? "",
+    week: f.week(week.start, week.end),
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <Input
-        size="sm"
-        inputMode="decimal"
-        className="w-11 text-center tabular-nums"
-        value={text}
-        readOnly={saving}
-        aria-label={t("weekOf", {
-          name: row.full_name ?? "",
-          week: f.week(week.start, week.end),
-        })}
-        aria-invalid={week.stale || undefined}
+    <div className="flex flex-col gap-1">
+      <DayInput
+        stored={stored}
+        suffix={t("outOfDays", { n: week.available })}
+        warning={week.stale}
+        label={t("weekOf", names)}
         title={week.stale ? t("weekStale", { n: week.available }) : undefined}
-        onChange={(e) => setText(e.target.value)}
-        onFocus={(e) => e.target.select()}
-        onBlur={save}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur()
-        }}
+        onSave={saveProject}
       />
-      <span
-        className={cn(
-          "text-meta whitespace-nowrap tabular-nums",
-          week.stale ? "text-warning-ink" : "text-tertiary-foreground",
-        )}
-      >
-        {t("outOfDays", { n: week.available })}
-      </span>
+      {!week.stale && (week.internalDays ?? 0) > 0 && (
+        <DayInput
+          stored={f.days(week.otherDays)}
+          suffix={t("otherShort")}
+          label={t("otherOf", names)}
+          title={t("otherDays")}
+          onSave={saveOther}
+        />
+      )}
     </div>
   )
 }
 
 /**
  * How many days each person worked on projects, week by week; the rest of
- * the week counts as internal. Decides how the two halves of the monthly
- * score weigh (PMs and stakeholders).
+ * the week counts as internal, of which some may have gone to other tasks
+ * than briefs. Decides how the two halves of the monthly score weigh, and
+ * the target for briefs (PMs and stakeholders).
  */
 export function DayAllocations({
   scope,
@@ -216,8 +287,9 @@ export function DayAllocations({
               <span className="text-right">{t("totalInternal")}</span>
             </ListColumns>
             {rows.map((row) => {
-              const sum = (key: "projectDays" | "internalDays") =>
+              const sum = (key: "projectDays" | "internalDays" | "otherDays") =>
                 row.weeks.reduce((n, w) => n + (w[key] ?? 0), 0)
+              const other = sum("otherDays")
               return (
                 <ListRow key={row.id} desc className={grid}>
                   <PersonCell
@@ -250,6 +322,14 @@ export function DayAllocations({
                   </span>
                   <span className="text-right tabular-nums">
                     {f.days(sum("internalDays"))}
+                    {other > 0 && (
+                      <span
+                        className="text-tertiary-foreground text-meta block"
+                        title={t("otherDays")}
+                      >
+                        {t("otherCount", { n: f.days(other) })}
+                      </span>
+                    )}
                   </span>
                 </ListRow>
               )

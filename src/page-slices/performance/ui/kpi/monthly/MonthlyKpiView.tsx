@@ -5,6 +5,7 @@ import type {
   Dispute,
   WorkReview,
 } from "@/app/(main)/performance/actions/kpi-inputs-actions"
+import { briefDays } from "@/entities/performance/lib/kpi-internal"
 import {
   publishMonthlyScore,
   withdrawMonthlyScore,
@@ -46,7 +47,7 @@ import { quarterShort } from "../period"
 import { CategoryChip, TrialBadge } from "./CategoryChip"
 import { DisputeButton, DisputesCard } from "./Disputes"
 import { useKpiFormat } from "./format"
-import { briefHref, InternalCard, internalDaysIn } from "./InternalWork"
+import { briefHref, InternalCard, daysIn } from "./InternalWork"
 import { RubricChip } from "./RubricChip"
 import { useMonthlyKpi, useRefreshMonthlyKpi } from "./use-monthly-kpi"
 
@@ -650,7 +651,7 @@ function StaffActions({
           kpi={month}
           internal={{
             briefs: kpi.briefs,
-            days: internalDaysIn(kpi, quarterOfMonth(month.month)),
+            days: briefDays(daysIn(kpi, quarterOfMonth(month.month))),
           }}
           works={works}
           delays={delays}
@@ -738,7 +739,10 @@ function ItemRow({ item, published }: { item: MonthItem; published: boolean }) {
             {t("weight", { n: item.weight })}
           </span>
           <span className="text-right sm:w-22">
-            <ScoreValue score={item.score} published={published} />
+            <ScoreValue
+              score={item.score}
+              published={published || Boolean(item.skipped)}
+            />
           </span>
         </>
       }

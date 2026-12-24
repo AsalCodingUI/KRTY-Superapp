@@ -1236,6 +1236,7 @@ export type Database = {
           month: string
           project_days: number
           internal_days: number
+          other_days: number
           updated_by: string | null
           updated_at: string
         }
@@ -1245,6 +1246,7 @@ export type Database = {
           month: string
           project_days: number
           internal_days: number
+          other_days?: number
           updated_by?: string | null
           updated_at?: string
         }
@@ -1254,6 +1256,7 @@ export type Database = {
           month?: string
           project_days?: number
           internal_days?: number
+          other_days?: number
           updated_by?: string | null
           updated_at?: string
         }
@@ -2734,6 +2737,10 @@ export type Database = {
           stages_done: number
           draft_ready: boolean
         }[]
+      }
+      kpi_brief_cards: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
       }
       kpi_projects_held: {
         Args: { p_from: string; p_to: string }

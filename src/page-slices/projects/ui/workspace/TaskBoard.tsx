@@ -4,6 +4,7 @@ import { webkitStill } from "@/shared/lib/motion"
 import { PRIORITY_LABEL, priorityOf, TaskPriorityIcon } from "./TaskPriority"
 import { assigneesOf } from "./assignees"
 import { AssigneeStack } from "./AssigneeStack"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
@@ -140,6 +141,7 @@ export function TaskBoard({
   projectOf,
   wrapCard,
   pausable = false,
+  briefs,
 }: {
   /** Top-level tasks only (already filtered). */
   tasks: TaskRow[]
@@ -161,6 +163,8 @@ export function TaskBoard({
   wrapCard?: (task: TaskRow, card: Card) => ReactElement
   /** With the "paused" column (the KPI board). */
   pausable?: boolean
+  /** Cards that get the "Brief KPI" label (useBriefCards). */
+  briefs?: Set<string>
 }) {
   const base = useMemo(() => group(tasks), [tasks])
   const [override, setOverride] = useState<Columns | null>(null)
@@ -234,9 +238,10 @@ export function TaskBoard({
         comments={commentCounts[task.id] ?? 0}
         team={team}
         project={projectOf?.(task)}
+        brief={briefs?.has(task.id)}
       />
     ),
-    [subsOf, commentCounts, team, projectOf],
+    [subsOf, commentCounts, team, projectOf, briefs],
   )
 
   // The lifted card's lean lives in the overlay (useDragTilt): a pointer
@@ -337,6 +342,7 @@ export function TaskBoard({
               comments={commentCounts[active.id] ?? 0}
               team={team}
               project={projectOf?.(active)}
+              brief={briefs?.has(active.id)}
               lifted
             />
           </LiftedCard>
@@ -575,6 +581,7 @@ const TaskCard = memo(function TaskCard({
   comments,
   team,
   project,
+  brief,
   lifted,
 }: {
   task: TaskRow
@@ -582,6 +589,7 @@ const TaskCard = memo(function TaskCard({
   comments: number
   team: TeamMember[]
   project?: { id: string; name: string }
+  brief?: boolean
   lifted?: boolean
 }) {
   const t = useT("projects")
@@ -662,6 +670,11 @@ const TaskCard = memo(function TaskCard({
         </div>
       )}
       <p className="text-foreground line-clamp-3 break-words">{task.title}</p>
+      {brief && (
+        <Badge variant="secondary" className="max-w-full">
+          {t("briefLabel")}
+        </Badge>
+      )}
       {project ? (
         <div className="flex items-center gap-1.5 pt-0.5">
           <ProjectAvatar

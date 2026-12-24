@@ -8,6 +8,7 @@ import { useT } from "@/shared/i18n/client"
 import type { Database } from "@/shared/types/database.types"
 import { pick, registerUndo, rowsUndo, UndoStale } from "@/shared/undo"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useMemo } from "react"
 import { toast } from "sonner"
 import { keys, supabase, type TaskRow } from "./data"
 
@@ -51,6 +52,24 @@ export function useKpiBoardId() {
   return data ?? null
 }
 export const KPI_BOARD_KEY = ["kpi-board"] as const
+
+/** The cards labelled "Brief KPI" on the KPI board; none on other boards. */
+export function useBriefCards(onBoard: boolean) {
+  const { data } = useQuery({
+    queryKey: ["kpi-brief-cards"],
+    enabled: onBoard,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await supabase().rpc("kpi_brief_cards")
+      if (error) throw error
+      return data ?? []
+    },
+  })
+  return useMemo(
+    () => new Set<string>(onBoard ? (data ?? []) : []),
+    [data, onBoard],
+  )
+}
 
 export const isKpiCard = (task: TaskRow, boardId: string | null) =>
   boardId !== null && task.project_id === boardId && !task.parent_id

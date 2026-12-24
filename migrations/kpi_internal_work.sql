@@ -11,6 +11,11 @@
 --   case study comes from and the client's permission, and the rubric.
 --   To do = in stock, in progress, paused, review = waiting for a score,
 --   done = counts towards the target once the rubric is 4.0 or more.
+--   Only cards with a kind of work (output_type) are briefs ("Brief KPI");
+--   the others are other internal tasks: scored, but not in the stock or
+--   the target.
+-- * kpi_day_allocations.other_days: the internal days that went to those
+--   other tasks. The target comes from the rest.
 
 -- 1. Tables ------------------------------------------------------------------------
 ALTER TABLE public.projects
@@ -35,8 +40,18 @@ RETURNS text LANGUAGE sql IMMUTABLE SET search_path = public AS $$
   END
 $$;
 
+ALTER TABLE public.kpi_day_allocations
+  ADD COLUMN IF NOT EXISTS other_days numeric(3, 1) NOT NULL DEFAULT 0;
+ALTER TABLE public.kpi_day_allocations
+  DROP CONSTRAINT IF EXISTS kpi_day_allocations_other_check;
+ALTER TABLE public.kpi_day_allocations
+  ADD CONSTRAINT kpi_day_allocations_other_check CHECK (
+    other_days BETWEEN 0 AND internal_days AND other_days * 2 = floor(other_days * 2)
+  );
+
 CREATE TABLE IF NOT EXISTS public.kpi_briefs (
   task_id uuid PRIMARY KEY REFERENCES public.project_tasks (id) ON DELETE CASCADE,
+  -- Null: another internal task, not a brief.
   output_type text CHECK (output_type IN
     ('case_study', 'shot', 'concept', 'template', 'section', 'sop', 'asset')),
   -- Made from a client's project; null until someone says.
@@ -220,7 +235,8 @@ BEGIN
     SELECT string_agg(coalesce(nullif(btrim(full_name), ''), 'Tanpa nama'), ', ' ORDER BY full_name)
       INTO v_names FROM profiles WHERE id = ANY (NEW.assignee_ids);
     -- Everyone who hands out briefs hears it, also when they moved the card.
-    IF v_first THEN
+    -- Another task doesn't come out of the stock.
+    IF v_first AND b.output_type IS NOT NULL THEN
       PERFORM notify_stakeholders(
         'Brief diambil, siapkan penggantinya',
         coalesce(v_names, 'Belum ada orangnya') || ' mulai ' || left(NEW.title, 80)
@@ -363,6 +379,21 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
 $$;
 REVOKE ALL ON FUNCTION public.kpi_internal_briefs(date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.kpi_internal_briefs(date) TO authenticated;
+
+-- Which cards are briefs, for the label on the board: everyone who sees the
+-- board sees it (the rest of kpi_briefs is only for who's on the card).
+CREATE OR REPLACE FUNCTION public.kpi_brief_cards()
+RETURNS SETOF uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT b.task_id
+    FROM kpi_briefs b
+    JOIN project_tasks t ON t.id = b.task_id AND t.parent_id IS NULL
+    JOIN projects p ON p.id = t.project_id AND p.kpi_board
+   WHERE b.output_type IS NOT NULL
+     AND (can_access_project(p.id) OR auth.uid() = ANY (t.assignee_ids));
+$$;
+REVOKE ALL ON FUNCTION public.kpi_brief_cards() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.kpi_brief_cards() TO authenticated;
 
 -- Which client projects everyone was on between two days, to help fill in
 -- the working days (PMs can't open every project, so only the names).

@@ -74,6 +74,7 @@ import {
   statusOf,
   statusPatch,
   useCommentCounts,
+  useBriefCards,
   useTaskWriter,
   type TaskStatus,
 } from "./task-data"
@@ -111,6 +112,7 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
   const tu = useT("undo")
   const { data: workspace } = useWorkspace(projectId)
   const { data: tasks = [], isLoading } = useTasks(projectId)
+  const briefs = useBriefCards(Boolean(workspace?.project?.kpi_board))
   const { data: commentCounts = NO_COUNTS } = useCommentCounts(projectId)
   const viewer = useViewer()
   const invalidate = useInvalidate(projectId)
@@ -422,6 +424,7 @@ export function ProjectTasks({ projectId }: { projectId: string }) {
           ) : (
             <TaskBoard
               pausable={workspace?.project?.kpi_board}
+              briefs={briefs}
               tasks={boardTasks}
               subsOf={subsOf}
               commentCounts={commentCounts}

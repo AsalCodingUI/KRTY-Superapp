@@ -53,7 +53,7 @@ const MAX_NOTE = 2000
 
 type Entry = { score: number | null; note: string }
 
-/** The person's KPI board cards, and their internal days this quarter. */
+/** The person's KPI board cards, and their days for briefs this quarter. */
 type Internal = { briefs: InternalBrief[]; days: number }
 
 /** What the app knows about a KPI this month: the rubric behind the quality
@@ -69,6 +69,7 @@ function useHint(
   const f = useKpiFormat()
   const targetText = useTargetText()
   return (item: MonthItem) => {
+    if (item.skipped) return t("hintNoBriefDays")
     const inMode = works.filter((w) => w.mode === item.mode)
     if (isRubricKpi(item)) {
       const done = inMode.filter((w) => w.average !== null)
@@ -80,7 +81,8 @@ function useHint(
     if (item.key === "on_time" && delays.length > 0)
       return t("hintDelays", { n: delays.length })
     if (item.mode === "internal" && item.key === "output" && kpi.role) {
-      if (internal.days === 0) return t("noTarget")
+      if (internal.days === 0)
+        return t(kpi.internalDays === 0 ? "noTarget" : "noTargetOther")
       const quarter = quarterOfMonth(kpi.month)
       return targetProgress(kpi.role, internal.days, internal.briefs, quarter)
         .map(targetText)
@@ -268,13 +270,19 @@ export function MonthlyScoreSheet({
                                   </p>
                                 )}
                               </div>
-                              <ScorePicker
-                                label={label}
-                                value={entry.score}
-                                onChange={(score) =>
-                                  change(id(item), { score })
-                                }
-                              />
+                              {item.skipped ? (
+                                <span className="text-tertiary-foreground text-meta whitespace-nowrap">
+                                  {t("notAssessed")}
+                                </span>
+                              ) : (
+                                <ScorePicker
+                                  label={label}
+                                  value={entry.score}
+                                  onChange={(score) =>
+                                    change(id(item), { score })
+                                  }
+                                />
+                              )}
                             </div>
                             <Input
                               size="sm"

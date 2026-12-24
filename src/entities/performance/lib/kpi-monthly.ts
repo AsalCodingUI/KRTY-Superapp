@@ -463,13 +463,18 @@ export function availableDays(
   ).length
 }
 
+const half = (n: number) => n >= 0 && Number.isInteger(n * 2)
+
+/** Days on other internal tasks are part of the internal days. */
+export const otherIsValid = (otherDays: number, internalDays: number) =>
+  half(otherDays) && otherDays <= internalDays
+
 /** Half days are allowed; project + internal must fill the week. */
 export function splitIsValid(
   projectDays: number,
   internalDays: number,
   available: number,
 ) {
-  const half = (n: number) => n >= 0 && Number.isInteger(n * 2)
   return (
     available > 0 &&
     half(projectDays) &&

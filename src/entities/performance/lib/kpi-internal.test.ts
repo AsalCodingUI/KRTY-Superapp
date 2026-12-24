@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
+  briefDays,
   briefNeeds,
   countsIn,
   scheduleCount,
@@ -73,6 +74,12 @@ describe("targetProgress", () => {
     const [t] = targetProgress("webflow", 20, sections, Q)
     expect(t).toMatchObject({ done: 1, met: true })
   })
+  it("comes from the days without other tasks (spec section 13)", () => {
+    const days = briefDays({ internalDays: 20, otherDays: 5 })
+    const [t] = targetProgress("uiux", days, [], Q)
+    expect(t).toMatchObject({ target: 1.5, finished: 1, draft: true })
+    expect(briefDays({ internalDays: 5, otherDays: 5 })).toBe(0)
+  })
   it("leaves out other kinds of work", () => {
     const [t] = targetProgress("uiux", 20, [passed({ output_type: "shot" })], Q)
     expect(t.done).toBe(0)
@@ -84,6 +91,7 @@ describe("countsIn", () => {
     expect(countsIn(passed(), Q)).toBe(true)
     expect(countsIn(passed({ average: 3.95 }), Q)).toBe(false)
     expect(countsIn(passed({ status: "review" }), Q)).toBe(false)
+    expect(countsIn(passed({ output_type: null }), Q)).toBe(false)
     expect(countsIn(passed({ average: null, reviewed_on: null }), Q)).toBe(
       false,
     )
@@ -126,7 +134,7 @@ describe("scheduleOf", () => {
 
 describe("briefNeeds", () => {
   const todo = brief({ status: "todo" })
-  const free = { project: 0, internal: 5 }
+  const free = { project: 0, internal: 5, other: 0 }
   it("keeps two in stock for UI/UX, one for the others", () => {
     expect(briefNeeds("uiux", free, [todo])).toMatchObject({
       stock: 1,
@@ -137,14 +145,25 @@ describe("briefNeeds", () => {
     expect(briefNeeds("brand", free, [todo]).short).toBe(false)
   })
   it("needs none when full on projects", () => {
-    expect(briefNeeds("uiux", { project: 5, internal: 0 }, [])).toMatchObject({
+    const full = { project: 5, internal: 0, other: 0 }
+    expect(briefNeeds("uiux", full, [])).toMatchObject({
       busy: true,
       needed: 0,
       short: false,
       idle: false,
     })
   })
+  it("leaves other tasks out of the stock", () => {
+    const other = brief({ status: "todo", output_type: null })
+    expect(briefNeeds("brand", free, [other])).toMatchObject({
+      stock: 0,
+      short: true,
+    })
+  })
   it("isn't idle with something to work on", () => {
+    const website = brief({ output_type: null })
+    expect(briefNeeds("uiux", free, [website]).idle).toBe(false)
+    expect(briefNeeds("uiux", { ...free, other: 5 }, []).idle).toBe(false)
     expect(briefNeeds("uiux", free, [brief()]).idle).toBe(false)
     expect(briefNeeds("uiux", free, [brief({ status: "paused" })]).idle).toBe(
       false,

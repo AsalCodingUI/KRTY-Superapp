@@ -53,6 +53,7 @@ import {
   topPosition,
   statusOf,
   statusPatch,
+  useBriefCards,
   useKpiBoardId,
   type TaskStatus,
 } from "../workspace/task-data"
@@ -147,6 +148,8 @@ export function MyTasksPage() {
         : allTasks.filter((task) => task.project_id === projectFilter),
     [allTasks, projectFilter],
   )
+  const onKpiBoard = scoped.some((task) => task.project_id === boardId)
+  const briefs = useBriefCards(onKpiBoard)
   const counts = {
     all: scoped.length,
     todo: scoped.filter((task) => !task.done).length,
@@ -415,7 +418,8 @@ export function MyTasksPage() {
         ) : (
           <div>
             <TaskBoard
-              pausable={scoped.some((task) => task.project_id === boardId)}
+              pausable={onKpiBoard}
+              briefs={briefs}
               tasks={scoped}
               subsOf={subsOf}
               commentCounts={commentCounts}

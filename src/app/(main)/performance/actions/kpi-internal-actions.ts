@@ -32,10 +32,11 @@ type Saved = { success: boolean; error?: string }
 
 export type InternalPerson = MonthlyPerson & {
   role: KpiRole
-  /** Internal days so far this quarter. */
-  days: number
+  /** Internal days so far this quarter, and how many went to other tasks. */
+  internalDays: number
+  otherDays: number
   /** The latest week with days filled in. */
-  latest: { project: number; internal: number } | null
+  latest: { project: number; internal: number; other: number } | null
 }
 
 export type InternalWork = {
@@ -70,10 +71,11 @@ export async function getInternalWork(
         user_id: string
         project_days: number
         internal_days: number
+        other_days: number
       }>((a, b) =>
         supabase
           .from("kpi_day_allocations")
-          .select("user_id, project_days, internal_days")
+          .select("user_id, project_days, internal_days, other_days")
           .in("month", months)
           .lte("week_start", todayJakarta())
           .order("week_start")
@@ -97,11 +99,19 @@ export async function getInternalWork(
             {
               ...personOf(p),
               role,
-              days: weeks.reduce((sum, w) => sum + Number(w.internal_days), 0),
+              internalDays: weeks.reduce(
+                (sum, w) => sum + Number(w.internal_days),
+                0,
+              ),
+              otherDays: weeks.reduce(
+                (sum, w) => sum + Number(w.other_days),
+                0,
+              ),
               latest: last
                 ? {
                     project: Number(last.project_days),
                     internal: Number(last.internal_days),
+                    other: Number(last.other_days),
                   }
                 : null,
             },

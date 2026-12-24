@@ -44,8 +44,9 @@ type BriefRow = Database["public"]["Tables"]["kpi_briefs"]["Row"]
 const UNSET = "unset"
 
 /**
- * What the KPI keeps for a card on the KPI board: the kind of work, where
- * it comes from, the deadline that counts and the rubric. Stakeholders fill
+ * What the KPI keeps for a card on the KPI board: the kind of work (which
+ * makes it a brief), where it comes from, the deadline that counts and the
+ * rubric. Stakeholders fill
  * it in; whoever is on the card reads it; nothing on other tasks.
  */
 export function KpiBrief({ task }: { task: TaskRow }) {
@@ -82,9 +83,13 @@ export function KpiBrief({ task }: { task: TaskRow }) {
 
   const refresh = () =>
     Promise.all(
-      ["kpi-brief", "kpi-internal", "kpi-monthly", "kpi-work"].map((key) =>
-        queryClient.invalidateQueries({ queryKey: [key] }),
-      ),
+      [
+        "kpi-brief",
+        "kpi-brief-cards",
+        "kpi-internal",
+        "kpi-monthly",
+        "kpi-work",
+      ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
     )
   const save = async (patch: Parameters<typeof saveBrief>[1]) => {
     const result = await saveBrief(task.id, patch).catch(() => ({
@@ -106,7 +111,7 @@ export function KpiBrief({ task }: { task: TaskRow }) {
     own: t("sourceOwn"),
   }
   const typeLabel = (v: string) =>
-    v === UNSET ? t("sourceUnset") : t(OUTPUT_LABELS[v as OutputType])
+    v === UNSET ? t("otherTask") : t(OUTPUT_LABELS[v as OutputType])
 
   return (
     <section
@@ -133,7 +138,7 @@ export function KpiBrief({ task }: { task: TaskRow }) {
                 <SelectValue>{(v: string) => typeLabel(v)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={UNSET}>{t("sourceUnset")}</SelectItem>
+                <SelectItem value={UNSET}>{t("otherTask")}</SelectItem>
                 {OUTPUT_TYPES.map((o) => (
                   <SelectItem key={o} value={o}>
                     {t(OUTPUT_LABELS[o])}
@@ -148,39 +153,45 @@ export function KpiBrief({ task }: { task: TaskRow }) {
           )}
         </dd>
 
-        <dt className="text-muted-foreground">{t("briefSource")}</dt>
-        <dd>
-          {isAdmin ? (
-            <Select
-              value={source}
-              onValueChange={(v) =>
-                v && save({ from_client: v === UNSET ? null : v === "client" })
-              }
-            >
-              <SelectTrigger
-                size="sm"
-                variant="ghost"
-                className="w-full"
-                aria-label={t("briefSource")}
-              >
-                <SelectValue>
-                  {(v: keyof typeof sourceLabel) => sourceLabel[v]}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(sourceLabel).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <span className="flex h-7 items-center px-2.5">
-              {sourceLabel[source]}
-            </span>
-          )}
-        </dd>
+        {/* Another task has no source to give, unless it was a brief. */}
+        {(brief.output_type !== null || brief.from_client !== null) && (
+          <>
+            <dt className="text-muted-foreground">{t("briefSource")}</dt>
+            <dd>
+              {isAdmin ? (
+                <Select
+                  value={source}
+                  onValueChange={(v) =>
+                    v &&
+                    save({ from_client: v === UNSET ? null : v === "client" })
+                  }
+                >
+                  <SelectTrigger
+                    size="sm"
+                    variant="ghost"
+                    className="w-full"
+                    aria-label={t("briefSource")}
+                  >
+                    <SelectValue>
+                      {(v: keyof typeof sourceLabel) => sourceLabel[v]}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(sourceLabel).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="flex h-7 items-center px-2.5">
+                  {sourceLabel[source]}
+                </span>
+              )}
+            </dd>
+          </>
+        )}
 
         {brief.from_client && (
           <>
@@ -237,10 +248,16 @@ export function KpiBrief({ task }: { task: TaskRow }) {
         </dd>
       </dl>
 
-      {brief.note && <p className="whitespace-pre-line">{brief.note}</p>}
-      {average !== null && average >= RUBRIC_PASS && task.status !== "done" && (
-        <p className="text-muted-foreground">{t("briefMoveDone")}</p>
+      {isAdmin && brief.output_type === null && (
+        <p className="text-muted-foreground">{t("otherTaskHint")}</p>
       )}
+      {brief.note && <p className="whitespace-pre-line">{brief.note}</p>}
+      {brief.output_type !== null &&
+        average !== null &&
+        average >= RUBRIC_PASS &&
+        task.status !== "done" && (
+          <p className="text-muted-foreground">{t("briefMoveDone")}</p>
+        )}
       {isAdmin &&
         (inReview ? (
           <Button

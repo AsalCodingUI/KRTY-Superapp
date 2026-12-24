@@ -14,9 +14,11 @@ import { StatStrip } from "@/components/stat-strip"
 import { Badge, type BadgeVariant } from "@/components/ui/badge"
 import { Spinner } from "@/components/ui/spinner"
 import {
+  briefDays,
   briefNeeds,
   briefsByState,
   countsIn,
+  isBrief,
   needsScore,
   OUTPUT_LABELS,
   targetProgress,
@@ -83,11 +85,15 @@ const STATE: Record<
   done: ["success", "stateDone"],
 }
 
-/** Where a card on the KPI board stands. */
-export function BriefChip({ status }: { status: InternalBrief["status"] }) {
+/** Where a card on the KPI board stands. Only a brief waits to be picked up. */
+function BriefChip({ brief }: { brief: InternalBrief }) {
   const t = useT("kpi")
-  const [variant, label] = STATE[status]
-  return <Badge variant={variant}>{t(label)}</Badge>
+  const [variant, label] = STATE[brief.status]
+  return (
+    <Badge variant={variant}>
+      {t(brief.status === "todo" && !isBrief(brief) ? "stateTodo" : label)}
+    </Badge>
+  )
 }
 
 /**
@@ -134,7 +140,7 @@ export function InternalWork({ scope }: { scope: string }) {
       person,
       state: briefsByState(own),
       needs: briefNeeds(person.role, person.latest, own),
-      targets: targetProgress(person.role, person.days, own, scope),
+      targets: targetProgress(person.role, briefDays(person), own, scope),
     }
   })
   const waiting = briefs.filter(needsScore)
@@ -191,7 +197,7 @@ export function InternalWork({ scope }: { scope: string }) {
                     {t(
                       b.output_type
                         ? OUTPUT_LABELS[b.output_type]
-                        : "typeUnset",
+                        : "otherTask",
                     )}
                   </span>
                 </div>
@@ -255,8 +261,10 @@ function PersonRow({
     ? t("stockNone")
     : t("ofTotal", { n: needs.stock, total: needs.needed })
   const target =
-    person.days === 0 ? (
-      <span className="text-tertiary-foreground block">{t("noTarget")}</span>
+    briefDays(person) === 0 ? (
+      <span className="text-tertiary-foreground block">
+        {t(person.internalDays === 0 ? "noTarget" : "noTargetOther")}
+      </span>
     ) : (
       targets.map((p) => {
         const text = targetText(p)
@@ -280,7 +288,15 @@ function PersonRow({
         secondary={KPI_ROLE_LABELS[person.role]}
       />
       <span className="hidden text-right tabular-nums md:block">
-        {f.days(person.days)}
+        {f.days(person.internalDays)}
+        {person.otherDays > 0 && (
+          <span
+            className="text-tertiary-foreground text-meta block"
+            title={t("otherDays")}
+          >
+            {t("otherCount", { n: f.days(person.otherDays) })}
+          </span>
+        )}
       </span>
       <div className="hidden min-w-0 md:block">{target}</div>
       <div className="flex min-w-0 flex-col items-start gap-0.5">
@@ -338,7 +354,8 @@ export function InternalCard({
   const f = useKpiFormat()
   const targetText = useTargetText()
   const quarter = quarterOfMonth(month)
-  const days = internalDaysIn(kpi, quarter)
+  const total = daysIn(kpi, quarter)
+  const days = briefDays(total)
   const open = kpi.briefs.filter(
     (b) => b.status !== "done" || b.average === null,
   )
@@ -348,7 +365,9 @@ export function InternalCard({
     <HomeCard title={t("internalCard", { quarter: quarterShort(quarter) })}>
       <div className="flex flex-col">
         {days === 0 ? (
-          <HomeEmpty>{t("noTargetSelf")}</HomeEmpty>
+          <HomeEmpty>
+            {t(total.internalDays === 0 ? "noTargetSelf" : "noTargetOtherSelf")}
+          </HomeEmpty>
         ) : (
           targetProgress(role, days, kpi.briefs, quarter).map((p) => {
             const text = targetText(p)
@@ -358,7 +377,15 @@ export function InternalCard({
                 title={text.label}
                 subtitle={
                   <span className="whitespace-normal">
-                    {[t("fromDays", { n: f.days(days) }), text.draft]
+                    {[
+                      total.otherDays > 0
+                        ? t("fromDaysOther", {
+                            n: f.days(days),
+                            total: f.days(total.internalDays),
+                          })
+                        : t("fromDays", { n: f.days(days) }),
+                      text.draft,
+                    ]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -376,13 +403,14 @@ export function InternalCard({
               href={briefHref(b)}
               title={b.title}
               subtitle={[
+                !isBrief(b) && t("otherTask"),
                 b.stages > 0 &&
                   t("stagesDone", { n: b.stages_done, total: b.stages }),
                 deadline && t("dueBy", { date: f.dateShort(deadline) }),
               ]
                 .filter(Boolean)
                 .join(" · ")}
-              trailing={<BriefChip status={b.status} />}
+              trailing={<BriefChip brief={b} />}
             />
           )
         })}
@@ -391,8 +419,12 @@ export function InternalCard({
   )
 }
 
-/** Internal days filled in over a quarter's months. */
-export const internalDaysIn = (kpi: MonthlyKpi, quarter: string) =>
-  kpi.months
-    .filter((m) => quarterOfMonth(m.month) === quarter)
-    .reduce((sum, m) => sum + m.internalDays, 0)
+/** Internal days filled in over a quarter's months, and how many of them went
+ *  to other tasks. */
+export function daysIn(kpi: MonthlyKpi, quarter: string) {
+  const months = kpi.months.filter((m) => quarterOfMonth(m.month) === quarter)
+  return {
+    internalDays: months.reduce((sum, m) => sum + m.internalDays, 0),
+    otherDays: months.reduce((sum, m) => sum + m.otherDays, 0),
+  }
+}
