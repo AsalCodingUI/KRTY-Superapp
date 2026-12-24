@@ -383,7 +383,8 @@ export function addWorkingDays(
 export const MONTHLY_KPI_START = "2027-01"
 /** The last quarter on the old score. */
 export const LAST_OLD_KPI_QUARTER = "2026-Q4"
-/** Trial months: scored and shown, not used for the year-end reward yet. */
+/** Trial months: marked as such, and still counted in the year score
+ *  (Kretya's decision, 24 Dec 2026). */
 const TRIAL_MONTHS = ["2027-01", "2027-02", "2027-03"]
 
 export const isTrialMonth = (month: string) => TRIAL_MONTHS.includes(month)

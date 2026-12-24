@@ -78,7 +78,7 @@ const id = {
   attitudeTarget: "Bobot 20% dari nilai akhir.",
   trial: "Masa uji coba",
   trialHint:
-    "Januari sampai Maret 2027. Nilai belum dipakai buat reward akhir tahun.",
+    "Januari sampai Maret 2027, masa penyesuaian KPI baru. Nilainya tetap ikut nilai tahunan.",
   draft: "Draf",
   loadFailed: "Gagal memuat nilai KPI",
   retry: "Coba lagi",
@@ -504,7 +504,7 @@ const en: Record<keyof typeof id, string> = {
   attitudeTarget: "20% of the final score.",
   trial: "Trial period",
   trialHint:
-    "January to March 2027. Scores don't count towards the year-end reward yet.",
+    "January to March 2027, while the new KPI settles in. Its scores still count towards the year score.",
   draft: "Draft",
   loadFailed: "Couldn't load the KPI scores",
   retry: "Try again",
