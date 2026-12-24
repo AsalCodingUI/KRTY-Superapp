@@ -463,11 +463,26 @@ export function availableDays(
   ).length
 }
 
-const half = (n: number) => n >= 0 && Number.isInteger(n * 2)
+/** 0, 0.5, 1, … */
+export const isHalfDays = (n: number) => n >= 0 && Number.isInteger(n * 2)
+
+/** What a working day goes to. Brief and other are both internal. */
+export const DAY_KINDS = ["project", "brief", "other"] as const
+export type DayKind = (typeof DAY_KINDS)[number]
+export type DaySplit = Record<DayKind, number>
+
+/** How far a week's working days are divided over the kinds of work. */
+export function dayFill(split: DaySplit, available: number) {
+  const total = DAY_KINDS.reduce((sum, kind) => sum + split[kind], 0)
+  const rest = available - total
+  const state =
+    total === 0 ? "empty" : rest > 0 ? "short" : rest < 0 ? "over" : "full"
+  return { total, rest, state } as const
+}
 
 /** Days on other internal tasks are part of the internal days. */
 export const otherIsValid = (otherDays: number, internalDays: number) =>
-  half(otherDays) && otherDays <= internalDays
+  isHalfDays(otherDays) && otherDays <= internalDays
 
 /** Half days are allowed; project + internal must fill the week. */
 export function splitIsValid(
@@ -477,8 +492,8 @@ export function splitIsValid(
 ) {
   return (
     available > 0 &&
-    half(projectDays) &&
-    half(internalDays) &&
+    isHalfDays(projectDays) &&
+    isHalfDays(internalDays) &&
     projectDays + internalDays === available
   )
 }

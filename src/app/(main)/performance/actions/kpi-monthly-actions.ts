@@ -140,6 +140,8 @@ export type DayWeek = {
   end: string
   /** Working days this person has (holidays, leave, joining taken off). */
   available: number
+  /** Weekdays that aren't: holidays, leave, before joining. */
+  off: number
   projectDays: number | null
   internalDays: number | null
   /** Of the internal days: on other tasks than briefs. */
@@ -730,6 +732,7 @@ export async function getDayAllocations(
             start: w.start,
             end: w.end,
             available,
+            off: w.weekdays.length - available,
             projectDays: project,
             internalDays: internal,
             otherDays: Number(row?.other_days ?? 0),

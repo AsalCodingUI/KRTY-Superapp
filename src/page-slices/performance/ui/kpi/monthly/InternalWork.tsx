@@ -44,7 +44,7 @@ import { useKpiFormat } from "./format"
 
 const GRID = {
   people:
-    "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-4 md:grid-cols-[minmax(0,1fr)_5rem_minmax(0,1.1fr)_minmax(0,1.3fr)_7rem]",
+    "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-4 md:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1.1fr)_minmax(0,1.3fr)_7rem]",
   waiting:
     "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 md:grid-cols-[minmax(0,1fr)_14rem_8rem]",
 }
@@ -226,9 +226,7 @@ export function InternalWork({ scope }: { scope: string }) {
         <GroupedList>
           <ListColumns grid={GRID.people}>
             <span>{t("member")}</span>
-            <span className="hidden text-right md:block">
-              {t("internalDays")}
-            </span>
+            <span className="hidden text-right md:block">{t("briefDays")}</span>
             <span className="hidden md:block">{t("target")}</span>
             <span>{t("now")}</span>
             <span className="hidden md:block">{t("stock")}</span>
@@ -288,12 +286,9 @@ function PersonRow({
         secondary={KPI_ROLE_LABELS[person.role]}
       />
       <span className="hidden text-right tabular-nums md:block">
-        {f.days(person.internalDays)}
+        {f.days(briefDays(person))}
         {person.otherDays > 0 && (
-          <span
-            className="text-tertiary-foreground text-meta block"
-            title={t("otherDays")}
-          >
+          <span className="text-tertiary-foreground text-meta block">
             {t("otherCount", { n: f.days(person.otherDays) })}
           </span>
         )}
@@ -377,15 +372,7 @@ export function InternalCard({
                 title={text.label}
                 subtitle={
                   <span className="whitespace-normal">
-                    {[
-                      total.otherDays > 0
-                        ? t("fromDaysOther", {
-                            n: f.days(days),
-                            total: f.days(total.internalDays),
-                          })
-                        : t("fromDays", { n: f.days(days) }),
-                      text.draft,
-                    ]
+                    {[t("fromDays", { n: f.days(days) }), text.draft]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>

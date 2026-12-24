@@ -19,6 +19,7 @@ import {
   roundScore,
   RUBRIC_CRITERIA,
   rubricAverage,
+  dayFill,
   otherIsValid,
   splitIsValid,
   usesMonthlyKpi,
@@ -340,5 +341,16 @@ describe("addWorkingDays", () => {
     )
     // Published on a Saturday: Monday is the first day.
     expect(addWorkingDays("2027-02-06", 5, new Set())).toBe("2027-02-12")
+  })
+})
+
+describe("dayFill", () => {
+  const fill = (project: number, brief: number, other: number, days = 5) =>
+    dayFill({ project, brief, other }, days)
+  it("says how many days still need a place", () => {
+    expect(fill(0, 0, 0)).toEqual({ total: 0, rest: 5, state: "empty" })
+    expect(fill(3, 0, 0)).toEqual({ total: 3, rest: 2, state: "short" })
+    expect(fill(3, 0.5, 1.5)).toEqual({ total: 5, rest: 0, state: "full" })
+    expect(fill(3, 0, 0, 2)).toEqual({ total: 3, rest: -1, state: "over" })
   })
 })
