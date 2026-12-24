@@ -4,6 +4,7 @@ import type {
   getPeriodLock,
   getTeamKpi,
 } from "@/app/(main)/performance/actions/kpi-actions"
+import type { getWorkLog } from "@/app/(main)/performance/actions/kpi-inputs-actions"
 import type {
   getDayAllocations,
   getMonthlyKpi,
@@ -50,6 +51,8 @@ export const performanceRead = {
     read<Out<typeof getMonthlyTeam>>("kpi-monthly-team", { scope }),
   dayAllocations: (month: string) =>
     read<Out<typeof getDayAllocations>>("kpi-days", { month }),
+  workLog: (month: string) =>
+    read<Out<typeof getWorkLog>>("kpi-work", { month }),
   myReview: (quarter: string) =>
     read<Out<typeof getMyReview>>("my-review", { quarter }),
   myReviewOf: (cycleId: string, revieweeId: string) =>

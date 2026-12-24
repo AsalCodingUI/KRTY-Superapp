@@ -1202,6 +1202,33 @@ export type Database = {
           },
         ]
       }
+      kpi_bonuses: {
+        Row: {
+          id: string
+          user_id: string
+          month: string
+          position: number
+          points: number
+          reason: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          month: string
+          position: number
+          points: number
+          reason: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          month?: string
+          position?: number
+          points?: number
+          reason?: string
+        }
+        Relationships: []
+      }
       kpi_day_allocations: {
         Row: {
           user_id: string
@@ -1232,6 +1259,87 @@ export type Database = {
         }
         Relationships: []
       }
+      kpi_delay_logs: {
+        Row: {
+          id: string
+          user_id: string
+          title: string
+          project_id: string | null
+          reason: string
+          days: number
+          due_on: string
+          logged_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          title: string
+          project_id?: string | null
+          reason: string
+          days: number
+          due_on: string
+          logged_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          title?: string
+          project_id?: string | null
+          reason?: string
+          days?: number
+          due_on?: string
+          logged_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kpi_disputes: {
+        Row: {
+          id: string
+          user_id: string
+          month: string
+          score_published_at: string
+          contested_score: number
+          evidence: string
+          status: string
+          answer: string | null
+          submitted_at: string
+          answered_by: string | null
+          answered_at: string | null
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          month: string
+          score_published_at: string
+          contested_score: number
+          evidence: string
+          status?: string
+          answer?: string | null
+          submitted_at?: string
+          answered_by?: string | null
+          answered_at?: string | null
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          month?: string
+          score_published_at?: string
+          contested_score?: number
+          evidence?: string
+          status?: string
+          answer?: string | null
+          submitted_at?: string
+          answered_by?: string | null
+          answered_at?: string | null
+        }
+        Relationships: []
+      }
       kpi_month_reviews: {
         Row: {
           user_id: string
@@ -1242,6 +1350,7 @@ export type Database = {
           final_score: number | null
           published_at: string | null
           published_by: string | null
+          dispute_until: string | null
           updated_by: string | null
           updated_at: string
         }
@@ -1254,6 +1363,7 @@ export type Database = {
           final_score?: number | null
           published_at?: string | null
           published_by?: string | null
+          dispute_until?: string | null
           updated_by?: string | null
           updated_at?: string
         }
@@ -1266,6 +1376,7 @@ export type Database = {
           final_score?: number | null
           published_at?: string | null
           published_by?: string | null
+          dispute_until?: string | null
           updated_by?: string | null
           updated_at?: string
         }
@@ -1316,6 +1427,97 @@ export type Database = {
           period?: string
           locked_at?: string
           locked_by?: string | null
+        }
+        Relationships: []
+      }
+      kpi_rubric_reviews: {
+        Row: {
+          id: string
+          user_id: string
+          title: string
+          mode: string
+          project_id: string | null
+          link: string | null
+          reviewed_on: string
+          c_brief: number | null
+          c_visual: number | null
+          c_consistent: number | null
+          c_ready: number | null
+          c_explain: number | null
+          average: number | null
+          note: string | null
+          created_by: string | null
+          created_at: string
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          title: string
+          mode: string
+          project_id?: string | null
+          link?: string | null
+          reviewed_on: string
+          c_brief?: number | null
+          c_visual?: number | null
+          c_consistent?: number | null
+          c_ready?: number | null
+          c_explain?: number | null
+          note?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          title?: string
+          mode?: string
+          project_id?: string | null
+          link?: string | null
+          reviewed_on?: string
+          c_brief?: number | null
+          c_visual?: number | null
+          c_consistent?: number | null
+          c_ready?: number | null
+          c_explain?: number | null
+          note?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      kpi_self_scores: {
+        Row: {
+          user_id: string
+          month: string
+          mode: string
+          kpi_key: string
+          score: number | null
+          note: string | null
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          month: string
+          mode: string
+          kpi_key: string
+          score?: number | null
+          note?: string | null
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          month?: string
+          mode?: string
+          kpi_key?: string
+          score?: number | null
+          note?: string | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -2411,6 +2613,26 @@ export type Database = {
           p_attitude_note: string | null
           p_scores: Json
         }
+        Returns: undefined
+      }
+      save_kpi_month_with_bonus: {
+        Args: {
+          p_user_id: string
+          p_month: string
+          p_role: string
+          p_attitude: number | null
+          p_attitude_note: string | null
+          p_scores: Json
+          p_bonuses: Json
+        }
+        Returns: undefined
+      }
+      submit_kpi_dispute: {
+        Args: { p_month: string; p_evidence: string }
+        Returns: undefined
+      }
+      answer_kpi_dispute: {
+        Args: { p_id: string; p_accept: boolean; p_answer: string }
         Returns: undefined
       }
       save_phase_overrides: {

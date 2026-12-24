@@ -2,8 +2,12 @@
 
 import { jakartaDay, todayJakarta } from "@/entities/performance/lib/kpi-phases"
 import {
+  addWorkingDays,
   availableDays,
   averageScore,
+  quarterScore,
+  bonusesAreValid,
+  DISPUTE_DAYS,
   isKpiRole,
   isKpiScore,
   isMonth,
@@ -14,6 +18,7 @@ import {
   monthResult,
   monthsOf,
   quarterOfMonth,
+  shiftDay,
   splitIsValid,
   usesMonthlyKpi,
   weeksOf,
@@ -22,18 +27,29 @@ import {
   type KpiRole,
   type MonthResult,
 } from "@/entities/performance/lib/kpi-monthly"
-import { createClient } from "@/shared/api/supabase/server"
-import { accessLevel, type AccessLevel } from "@/shared/config/access"
 import { getT } from "@/shared/i18n/server"
-import { idHolidaysBetween } from "@/shared/lib/id-holidays"
-import { resolveEffectiveUserId } from "@/shared/lib/impersonation-server"
 import { revalidatePath } from "next/cache"
+import type { Delay, Dispute, WorkReview } from "./kpi-inputs-actions"
+import {
+  allRows,
+  daysOff,
+  employees,
+  groupBy,
+  monthEnd,
+  personOf,
+  PROFILE_SELECT,
+  viewer,
+  type ProfileRow,
+  type Supabase,
+} from "./kpi-server"
+import { loadInputs, type Bonus } from "./kpi-inputs-server"
 
 /**
  * The monthly KPI (from January 2027): reading months, filling in the days
  * per mode, scoring, publishing. The rules are in entities/performance/lib/
- * kpi-monthly.ts, the tables in migrations/kpi_monthly.sql. The quarters
- * before it stay in kpi-actions.ts.
+ * kpi-monthly.ts, the tables in migrations/kpi_monthly.sql. What the scores
+ * are based on is in kpi-inputs-actions.ts, the quarters before it in
+ * kpi-actions.ts.
  */
 
 type Result<T> = { success: true; data: T } | { success: false; error: string }
@@ -55,6 +71,9 @@ export type MonthItem = {
   target: KpiDefinition["target"] | null
   score: number | null
   note: string | null
+  /** The person's own assessment, to compare. */
+  self: number | null
+  selfNote: string | null
 }
 
 export type MonthKpi = {
@@ -70,21 +89,39 @@ export type MonthKpi = {
   items: MonthItem[]
   attitude: number | null
   attitudeNote: string | null
+  bonuses: Bonus[]
+  /** Last day the score can be contested (yyyy-mm-dd); null until it's out. */
+  disputeUntil: string | null
   result: MonthResult
+}
+
+export type QuarterKpi = {
+  quarter: string
+  /** The average of its published months. */
+  months: number | null
+  /** The 360 average (1–5); null until it's processed. */
+  review360: number | null
+  score: number | null
 }
 
 export type MonthlyKpi = {
   employee: MonthlyPerson
   months: MonthKpi[]
-  /** Stakeholders: the quarter's 360 result, to help score the attitude. */
-  review360: number | null
+  quarters: QuarterKpi[]
+  /** What the scores are based on (a quarter only, not a year). */
+  works: WorkReview[]
+  delays: Delay[]
+  disputes: Dispute[]
 }
 
 export type MonthlyTeamRow = MonthlyPerson & {
   role: KpiRole | null
   months: { month: string; final: number | null; published: boolean }[]
-  /** Published months only. */
+  quarters: QuarterKpi[]
+  /** The quarter's score, or a year's average of its quarters. */
   average: number | null
+  /** Months whose score they contest, still to be answered. */
+  disputes: string[]
 }
 
 export type DayWeek = {
@@ -104,136 +141,6 @@ export type DayRow = MonthlyPerson & {
   published: boolean
   /** The viewer's own row: someone else fills it in. */
   own: boolean
-}
-
-type Supabase = Awaited<ReturnType<typeof createClient>>
-type ProfileRow = MonthlyPerson & {
-  kpi_role: string | null
-  join_date: string | null
-}
-
-const PROFILE_SELECT =
-  "id, full_name, avatar_url, job_title, kpi_role, join_date"
-
-/** Who is asking: the effective (impersonated) user and their level. */
-async function viewer() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-  if (!user) return null
-  const id = await resolveEffectiveUserId(supabase, user.id, user.email)
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, job_title")
-    .eq("id", id)
-    .maybeSingle()
-  if (!profile) return null
-  const level: AccessLevel = accessLevel(profile)
-  return { supabase, id: profile.id, level, staff: level === "stakeholder" }
-}
-
-// --- loading --------------------------------------------------------------------
-
-const PAGE = 1000
-
-/** Every row of a query: PostgREST stops at 1000 (a year of team scores). */
-async function allRows<T>(
-  page: (
-    from: number,
-    to: number,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
-) {
-  const rows: T[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1)
-    if (error) throw new Error(error.message)
-    const got = (data ?? []) as T[]
-    rows.push(...got)
-    if (got.length < PAGE) return rows
-  }
-}
-
-function groupBy<T>(rows: T[], key: (row: T) => string) {
-  const map = new Map<string, T[]>()
-  for (const row of rows) {
-    const k = key(row)
-    const list = map.get(k)
-    if (list) list.push(row)
-    else map.set(k, [row])
-  }
-  return map
-}
-
-const WFH_TYPES = new Set(["WFH", "Work From Home"])
-
-/**
- * What takes working days off between two days: public holidays, the
- * office's own ("Company Holiday" events, which is also how a cuti bersama
- * becomes a day off), and approved leave. WFH is a working day.
- */
-async function daysOff(
-  supabase: Supabase,
-  userIds: string[],
-  from: string,
-  to: string,
-) {
-  type Leave = {
-    user_id: string
-    leave_type: string
-    start_date: string
-    end_date: string
-  }
-  type Holiday = { start_at: string; end_at: string }
-  const [leave, office] = await Promise.all([
-    allRows<Leave>((a, b) =>
-      supabase
-        .from("leave_requests")
-        .select("user_id, leave_type, start_date, end_date")
-        .eq("status", "approved")
-        .in("user_id", userIds)
-        .lte("start_date", to)
-        .gte("end_date", from)
-        .order("id")
-        .range(a, b),
-    ),
-    allRows<Holiday>((a, b) =>
-      supabase
-        .from("calendar_events")
-        .select("start_at, end_at")
-        .eq("event_type", "Company Holiday")
-        .lte("start_at", `${to}T23:59:59+07:00`)
-        .gte("end_at", `${from}T00:00:00+07:00`)
-        .order("id")
-        .range(a, b),
-    ),
-  ])
-  const holidays = new Set(
-    idHolidaysBetween(from, to)
-      .filter((h) => h.kind === "nasional")
-      .map((h) => h.date),
-  )
-  for (const h of office) {
-    const last = jakartaDay(h.end_at)
-    for (
-      let day = jakartaDay(h.start_at);
-      day <= last && day <= to;
-      day = new Date(Date.parse(day) + 86_400_000).toISOString().slice(0, 10)
-    )
-      holidays.add(day)
-  }
-  const leaveByUser = groupBy(
-    leave.filter((l) => !WFH_TYPES.has(l.leave_type)),
-    (l) => l.user_id,
-  )
-  return {
-    holidays,
-    leaveOf: (userId: string) =>
-      (leaveByUser.get(userId) ?? []).map((l) => ({
-        start: l.start_date.slice(0, 10),
-        end: l.end_date.slice(0, 10),
-      })),
-  }
 }
 
 type AllocationRow = {
@@ -261,11 +168,6 @@ function allocationsFor(
   )
 }
 
-const monthEnd = (month: string) =>
-  jakartaDay(
-    new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0)),
-  )
-
 type ReviewRow = {
   user_id: string
   month: string
@@ -274,7 +176,9 @@ type ReviewRow = {
   attitude_note: string | null
   final_score: number | null
   published_at: string | null
+  dispute_until: string | null
 }
+type BonusRow = Bonus & { user_id: string; month: string }
 type ScoreRow = {
   user_id: string
   month: string
@@ -293,13 +197,13 @@ async function loadMonths(
 ): Promise<Map<string, MonthKpi[]>> {
   const ids = people.map((p) => p.id)
   if (ids.length === 0) return new Map()
-  const [allocations, reviews, scores, off] = await Promise.all([
+  const [allocations, reviews, scores, bonuses, off] = await Promise.all([
     allocationsFor(supabase, ids, months),
     allRows<ReviewRow>((a, b) =>
       supabase
         .from("kpi_month_reviews")
         .select(
-          "user_id, month, kpi_role, attitude_score, attitude_note, final_score, published_at",
+          "user_id, month, kpi_role, attitude_score, attitude_note, final_score, published_at, dispute_until",
         )
         .in("month", months)
         .in("user_id", ids)
@@ -319,6 +223,17 @@ async function loadMonths(
         .order("kpi_key")
         .range(a, b),
     ),
+    allRows<BonusRow>((a, b) =>
+      supabase
+        .from("kpi_bonuses")
+        .select("user_id, month, points, reason")
+        .in("month", months)
+        .in("user_id", ids)
+        .order("user_id")
+        .order("month")
+        .order("position")
+        .range(a, b),
+    ),
     daysOff(
       supabase,
       ids,
@@ -331,6 +246,7 @@ async function loadMonths(
   const allocationsBy = groupBy(allocations, key)
   const reviewBy = new Map(reviews.map((r) => [key(r), r]))
   const scoresBy = groupBy(scores, key)
+  const bonusesBy = groupBy(bonuses, key)
   const thisMonth = todayJakarta().slice(0, 7)
 
   return new Map(
@@ -343,6 +259,10 @@ async function loadMonths(
           started: month <= thisMonth,
           review: reviewBy.get(`${person.id}:${month}`) ?? null,
           scores: scoresBy.get(`${person.id}:${month}`) ?? [],
+          bonuses: (bonusesBy.get(`${person.id}:${month}`) ?? []).map((b) => ({
+            points: b.points,
+            reason: b.reason,
+          })),
           allocations: allocationsBy.get(`${person.id}:${month}`) ?? [],
           holidays: off.holidays,
           leave: off.leaveOf(person.id),
@@ -358,6 +278,7 @@ function buildMonth({
   started,
   review,
   scores,
+  bonuses,
   allocations,
   holidays,
   leave,
@@ -367,6 +288,7 @@ function buildMonth({
   started: boolean
   review: ReviewRow | null
   scores: ScoreRow[]
+  bonuses: Bonus[]
   allocations: AllocationRow[]
   holidays: Set<string>
   leave: { start: string; end: string }[]
@@ -395,6 +317,8 @@ function buildMonth({
             target: d.target,
             score: row?.score ?? null,
             note: row?.note ?? null,
+            self: null,
+            selfNote: null,
           }))
         const gone = published
           ? rows
@@ -407,6 +331,8 @@ function buildMonth({
                 target: null,
                 score: r.score,
                 note: r.note,
+                self: null,
+                selfNote: null,
               }))
           : []
         return [...known, ...gone]
@@ -433,7 +359,13 @@ function buildMonth({
   }
 
   const attitude = review?.attitude_score ?? null
-  const result = monthResult({ projectDays, internalDays, items, attitude })
+  const result = monthResult({
+    projectDays,
+    internalDays,
+    items,
+    attitude,
+    bonus: bonuses.reduce((sum, b) => sum + b.points, 0),
+  })
   return {
     month,
     started,
@@ -445,6 +377,12 @@ function buildMonth({
     items,
     attitude,
     attitudeNote: review?.attitude_note ?? null,
+    bonuses,
+    disputeUntil: published
+      ? // Published before the date was kept: a week, like the database.
+        (review?.dispute_until ??
+        shiftDay(jakartaDay(String(review?.published_at)), 7))
+      : null,
     result: published
       ? { ...result, final: Number(review?.final_score), gaps: [] }
       : result,
@@ -461,6 +399,7 @@ function withoutDraft(month: MonthKpi): MonthKpi {
     items,
     attitude: null,
     attitudeNote: null,
+    bonuses: [],
     result: monthResult({
       projectDays: month.projectDays,
       internalDays: month.internalDays,
@@ -470,45 +409,73 @@ function withoutDraft(month: MonthKpi): MonthKpi {
   }
 }
 
-async function review360Of(
+/** The 360 averages (1–5) per person and quarter, once processed. */
+async function reviews360(
   supabase: Supabase,
-  userId: string,
-  quarter: string,
+  quarters: string[],
+  userId?: string,
 ) {
-  const { data } = await supabase
+  let query = supabase
     .from("performance_summaries")
-    .select("overall_percentage, review_cycles!inner(quarter)")
-    .eq("review_cycles.quarter", quarter)
-    .eq("reviewee_id", userId)
-  const scores = ((data ?? []) as { overall_percentage: number | null }[])
-    .map((s) => s.overall_percentage)
-    .filter((s): s is number => s !== null)
-  return averageScore(scores.map(Number))
-}
-
-async function employees(supabase: Supabase) {
-  return allRows<ProfileRow>((a, b) =>
-    supabase
-      .from("profiles")
-      .select(PROFILE_SELECT)
-      .eq("role", "employee")
-      .order("full_name")
-      .order("id")
-      .range(a, b),
+    .select("reviewee_id, overall_score, review_cycles!inner(quarter)")
+    .in("review_cycles.quarter", quarters)
+  if (userId) query = query.eq("reviewee_id", userId)
+  const { data, error } = await query
+  if (error) throw new Error(error.message)
+  const rows = (data ?? []) as unknown as {
+    reviewee_id: string
+    overall_score: number | null
+    review_cycles: { quarter: string }
+  }[]
+  const scores = new Map(
+    rows.flatMap((r) =>
+      r.overall_score === null
+        ? []
+        : [
+            [
+              `${r.reviewee_id}:${r.review_cycles.quarter}`,
+              Number(r.overall_score),
+            ] as const,
+          ],
+    ),
   )
+  return (id: string, quarter: string) => scores.get(`${id}:${quarter}`) ?? null
 }
 
-const personOf = (p: ProfileRow): MonthlyPerson => ({
-  id: p.id,
-  full_name: p.full_name,
-  avatar_url: p.avatar_url,
-  job_title: p.job_title,
-})
+const quartersIn = (months: string[]) => [
+  ...new Set(months.map(quarterOfMonth)),
+]
+
+/** The scores per quarter of these months. */
+function quartersOf(
+  userId: string,
+  months: MonthKpi[],
+  reviewOf: Awaited<ReturnType<typeof reviews360>>,
+): QuarterKpi[] {
+  return quartersIn(months.map((m) => m.month)).map((quarter) => {
+    const finals = publishedFinals(
+      months.filter((m) => quarterOfMonth(m.month) === quarter),
+    )
+    const review360 = reviewOf(userId, quarter)
+    return {
+      quarter,
+      months: averageScore(finals),
+      review360,
+      score: quarterScore(finals, review360),
+    }
+  })
+}
 
 const publishedFinals = (months: MonthKpi[]) =>
   months.map((m) => (m.publishedAt ? m.result.final : null))
 
-function teamRow(person: ProfileRow, months: MonthKpi[]): MonthlyTeamRow {
+function teamRow(
+  person: ProfileRow,
+  months: MonthKpi[],
+  reviewOf: Awaited<ReturnType<typeof reviews360>>,
+  disputes: string[] = [],
+): MonthlyTeamRow {
+  const quarters = quartersOf(person.id, months, reviewOf)
   return {
     ...personOf(person),
     role: kpiRoleOf(person),
@@ -517,7 +484,9 @@ function teamRow(person: ProfileRow, months: MonthKpi[]): MonthlyTeamRow {
       final: m.result.final,
       published: Boolean(m.publishedAt),
     })),
-    average: averageScore(publishedFinals(months)),
+    quarters,
+    average: averageScore(quarters.map((q) => q.score)),
+    disputes,
   }
 }
 
@@ -540,19 +509,39 @@ export async function getMonthlyKpi(
       .eq("id", userId)
       .maybeSingle()
     if (!person) return { success: false, error: t("errMember") }
-    const [loaded, review360] = await Promise.all([
+    const year = scope.endsWith("All")
+    const [loaded, reviewOf, inputs] = await Promise.all([
       loadMonths(me.supabase, [person as ProfileRow], monthsOf(scope)),
-      me.staff && !scope.endsWith("All")
-        ? review360Of(me.supabase, userId, scope)
-        : null,
+      reviews360(me.supabase, quartersIn(monthsOf(scope)), userId),
+      year ? null : loadInputs(me.supabase, userId, monthsOf(scope)),
     ])
-    const months = loaded.get(userId) ?? []
+    const months = (loaded.get(userId) ?? [])
+      .map((m) => (me.staff ? m : withoutDraft(m)))
+      .map((m) => ({
+        ...m,
+        items: m.items.map((item) => {
+          const own = inputs?.selfScores.find(
+            (s) =>
+              s.month === m.month &&
+              s.mode === item.mode &&
+              s.kpi_key === item.key,
+          )
+          return {
+            ...item,
+            self: own?.score ?? null,
+            selfNote: own?.note ?? null,
+          }
+        }),
+      }))
     return {
       success: true,
       data: {
         employee: personOf(person as ProfileRow),
-        months: me.staff ? months : months.map(withoutDraft),
-        review360,
+        months,
+        quarters: quartersOf(userId, months, reviewOf),
+        works: inputs?.works ?? [],
+        delays: inputs?.delays ?? [],
+        disputes: inputs?.disputes ?? [],
       },
     }
   } catch (error) {
@@ -571,10 +560,30 @@ export async function getMonthlyTeam(
   if (!usesMonthlyKpi(scope)) return { success: false, error: t("loadFailed") }
   try {
     const people = await employees(me.supabase)
-    const loaded = await loadMonths(me.supabase, people, monthsOf(scope))
+    const [loaded, open, reviewOf] = await Promise.all([
+      loadMonths(me.supabase, people, monthsOf(scope)),
+      me.supabase
+        .from("kpi_disputes")
+        .select("user_id, month")
+        .eq("status", "open")
+        .in("month", monthsOf(scope)),
+      reviews360(me.supabase, quartersIn(monthsOf(scope))),
+    ])
+    if (open.error) throw new Error(open.error.message)
+    const disputes = groupBy(
+      (open.data ?? []) as { user_id: string; month: string }[],
+      (d) => d.user_id,
+    )
     return {
       success: true,
-      data: people.map((p) => teamRow(p, loaded.get(p.id) ?? [])),
+      data: people.map((p) =>
+        teamRow(
+          p,
+          loaded.get(p.id) ?? [],
+          reviewOf,
+          (disputes.get(p.id) ?? []).map((d) => d.month).sort(),
+        ),
+      ),
     }
   } catch (error) {
     console.error("Monthly team KPI failed", error)
@@ -605,11 +614,14 @@ export async function getLatestMonthlyTeam(
   }
   try {
     const people = await employees(me.supabase)
-    const loaded = await loadMonths(
-      me.supabase,
-      people,
-      [...quarters].reverse().flatMap(monthsOf),
-    )
+    const [loaded, reviewOf] = await Promise.all([
+      loadMonths(
+        me.supabase,
+        people,
+        [...quarters].reverse().flatMap(monthsOf),
+      ),
+      reviews360(me.supabase, quarters),
+    ])
     for (const quarter of quarters) {
       const rows = people.map((p) =>
         teamRow(
@@ -617,6 +629,7 @@ export async function getLatestMonthlyTeam(
           (loaded.get(p.id) ?? []).filter(
             (m) => quarterOfMonth(m.month) === quarter,
           ),
+          reviewOf,
         ),
       )
       if (rows.some((r) => r.average !== null)) return { quarter, rows }
@@ -776,6 +789,7 @@ export async function saveMonthlyScores(input: {
     score: number | null
     note: string
   }[]
+  bonuses: Bonus[]
 }): Promise<Saved> {
   const [me, t] = await Promise.all([viewer(), getT("kpi")])
   if (!me?.staff || input.userId === me.id)
@@ -789,6 +803,8 @@ export async function saveMonthlyScores(input: {
   const given = [input.attitude, ...input.scores.map((s) => s.score)]
   if (given.some((s) => s !== null && !isKpiScore(s)))
     return { success: false, error: t("errScores") }
+  if (!bonusesAreValid(input.bonuses))
+    return { success: false, error: t("errBonus") }
 
   const { data: person } = await me.supabase
     .from("profiles")
@@ -812,13 +828,17 @@ export async function saveMonthlyScores(input: {
       }
     }),
   )
-  const { error } = await me.supabase.rpc("save_kpi_month", {
+  const { error } = await me.supabase.rpc("save_kpi_month_with_bonus", {
     p_user_id: input.userId,
     p_month: input.month,
     p_role: role,
     p_attitude: input.attitude,
     p_attitude_note: input.attitudeNote,
     p_scores: rows,
+    p_bonuses: input.bonuses.map((b) => ({
+      points: b.points,
+      reason: b.reason.trim(),
+    })),
   })
   if (error) {
     console.error("Saving monthly scores failed", error)
@@ -858,9 +878,18 @@ export async function publishMonthlyScore(
     if (!kpi || kpi.weeksMissing > 0 || kpi.result.final === null)
       return { success: false, error: t("errNotReady") }
 
+    // Five working days to contest it; a month ahead covers any holidays.
+    const today = todayJakarta()
+    const { holidays } = await daysOff(
+      me.supabase,
+      [userId],
+      today,
+      shiftDay(today, 31),
+    )
     const { data, error } = await me.supabase
       .from("kpi_month_reviews")
       .update({
+        dispute_until: addWorkingDays(today, DISPUTE_DAYS, holidays),
         final_score: kpi.result.final,
         published_at: new Date().toISOString(),
         published_by: me.id,
@@ -888,7 +917,12 @@ export async function withdrawMonthlyScore(
     return { success: false, error: t("errStaffOnly") }
   const { data, error } = await me.supabase
     .from("kpi_month_reviews")
-    .update({ final_score: null, published_at: null, published_by: null })
+    .update({
+      final_score: null,
+      published_at: null,
+      published_by: null,
+      dispute_until: null,
+    })
     .eq("user_id", userId)
     .eq("month", month)
     .select("user_id")

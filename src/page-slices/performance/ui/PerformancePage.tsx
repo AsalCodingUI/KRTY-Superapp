@@ -65,11 +65,23 @@ const DayAllocations = dynamic(
   { loading },
 )
 
-type Tab = "kpi" | "days" | "360-review" | "one-on-one" | "competency-library"
+const WorkLog = dynamic(
+  () => import("./kpi/monthly/WorkLog").then((m) => m.WorkLog),
+  { loading },
+)
+
+type Tab =
+  | "kpi"
+  | "days"
+  | "work"
+  | "360-review"
+  | "one-on-one"
+  | "competency-library"
 
 const TABS: readonly Tab[] = [
   "kpi",
   "days",
+  "work",
   "360-review",
   "one-on-one",
   "competency-library",
@@ -97,7 +109,7 @@ function monthIn(quarter: string, asked: string | null) {
  * project's "Penilaian" page.
  * One period filter for every tab, kept in the URL (?period=2026-Q4).
  * Periods from 2027 use the monthly KPI (kpi/monthly), which adds the
- * working days tab for PMs and stakeholders.
+ * working days and work tabs for PMs and stakeholders.
  */
 export function PerformancePage() {
   const t = useT("performance")
@@ -108,7 +120,7 @@ export function PerformancePage() {
   const { profile, loading } = useUserProfile()
   const isAdmin = canManageByRole(profile?.role)
   const monthly = usesMonthlyKpi(normalizePeriod(searchParams.get("period")))
-  const fillsDays = monthly && accessLevel(profile) !== "employee"
+  const fillsKpi = monthly && accessLevel(profile) !== "employee"
 
   const { activeTab, setActiveTab } = useTabRoute<Tab>({
     basePath: "/performance",
@@ -117,11 +129,10 @@ export function PerformancePage() {
     preserveQuery: true,
   })
   const chosen = normalizePeriod(searchParams.get("period"))
-  // Working days go by month, so that tab needs a quarter.
+  // Working days and works go by month, so those tabs need a quarter.
+  const byMonth = activeTab === "days" || activeTab === "work"
   const period =
-    activeTab === "days" && chosen.endsWith("All")
-      ? quarterIn(chosen.slice(0, 4))
-      : chosen
+    byMonth && chosen.endsWith("All") ? quarterIn(chosen.slice(0, 4)) : chosen
   // A new tab or period settles in (switch-enter.tsx).
   const contentRef = useSwitchEnter(`${activeTab}:${period}`)
 
@@ -139,7 +150,12 @@ export function PerformancePage() {
 
   const tabs: { value: Tab; label: string }[] = [
     { value: "kpi", label: isAdmin ? t("teamKpi") : t("myKpi") },
-    ...(fillsDays ? [{ value: "days" as Tab, label: tk("tabDays") }] : []),
+    ...(fillsKpi
+      ? [
+          { value: "days" as Tab, label: tk("tabDays") },
+          { value: "work" as Tab, label: tk("tabWork") },
+        ]
+      : []),
     ...(isAdmin ? [{ value: "360-review" as Tab, label: t("tab360") }] : []),
     // Members get 360 and 1:1 as cards on their KPI page.
     ...(isAdmin
@@ -172,7 +188,7 @@ export function PerformancePage() {
                 value={period}
                 onChange={setPeriod}
                 years={periodYears()}
-                hideAll={tab === "days"}
+                hideAll={byMonth}
               />
             )}
           </>
@@ -233,6 +249,13 @@ export function PerformancePage() {
             ))}
           {tab === "days" && (
             <DayAllocations
+              scope={period}
+              month={monthIn(period, searchParams.get("month"))}
+              onMonthChange={setMonth}
+            />
+          )}
+          {tab === "work" && (
+            <WorkLog
               scope={period}
               month={monthIn(period, searchParams.get("month"))}
               onMonthChange={setMonth}

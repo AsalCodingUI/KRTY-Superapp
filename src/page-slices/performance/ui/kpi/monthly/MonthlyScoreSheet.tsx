@@ -1,13 +1,16 @@
 "use client"
 
+import type {
+  Delay,
+  WorkReview,
+} from "@/app/(main)/performance/actions/kpi-inputs-actions"
 import {
   saveMonthlyScores,
+  type MonthItem,
   type MonthKpi,
   type MonthlyPerson,
 } from "@/app/(main)/performance/actions/kpi-monthly-actions"
-import { X } from "@/components/icons"
 import { SectionTitle } from "@/components/section-title"
-import { SegmentedControl } from "@/components/segmented-control"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -20,79 +23,58 @@ import {
 } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog"
 import {
+  averageScore,
+  bonusesAreValid,
+  hasRubric,
+  isRubricKpi,
   KPI_MODES,
   KPI_ROLE_LABELS,
   monthResult,
+  RUBRIC_PASS,
 } from "@/entities/performance/lib/kpi-monthly"
-import { cn } from "@/lib/utils"
 import { useT } from "@/shared/i18n/client"
 import * as React from "react"
 import { toast } from "sonner"
+import { BonusFields, type BonusEntry } from "./BonusFields"
 import { CategoryChip } from "./CategoryChip"
 import { useKpiFormat } from "./format"
+import { ScorePicker } from "./ScorePicker"
 
-const SCALE = ["1", "2", "3", "4", "5"].map((n) => ({ value: n, label: n }))
 /** Same cap as the table (migrations/kpi_monthly.sql). */
 const MAX_NOTE = 2000
 
-/** 1–5, or nothing (not assessed). */
-function ScorePicker({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: number | null
-  onChange: (value: number | null) => void
-}) {
-  const t = useT("kpi")
-  return (
-    <div
-      role="group"
-      aria-label={t("scoreFor", { label })}
-      className="flex shrink-0 items-center gap-1"
-    >
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t("clearOf", { label })}
-              className={cn(
-                "text-muted-foreground",
-                value === null && "invisible",
-              )}
-              onClick={() => onChange(null)}
-            />
-          }
-        >
-          <X />
-        </TooltipTrigger>
-        <TooltipContent>{t("clear")}</TooltipContent>
-      </Tooltip>
-      <SegmentedControl
-        fitContent
-        items={SCALE}
-        value={value === null ? "" : String(value)}
-        onChange={(v) => onChange(Number(v))}
-      />
-    </div>
-  )
-}
-
 type Entry = { score: number | null; note: string }
+
+/** What the app knows about a KPI this month: the rubric behind the quality
+ *  KPI, delays not to count, internal works that passed. */
+function useHint(kpi: MonthKpi, works: WorkReview[], delays: Delay[]) {
+  const t = useT("kpi")
+  const f = useKpiFormat()
+  return (item: MonthItem) => {
+    const inMode = works.filter((w) => w.mode === item.mode)
+    if (isRubricKpi(item)) {
+      const done = inMode.filter((w) => w.average !== null)
+      const mean = averageScore(done.map((w) => w.average))
+      return mean === null
+        ? t("hintRubricNone")
+        : t("hintRubric", { score: f.rubric(mean), n: done.length })
+    }
+    if (item.key === "on_time" && delays.length > 0)
+      return t("hintDelays", { n: delays.length })
+    if (item.key === "output" && hasRubric(kpi.role))
+      return t("hintPassed", {
+        n: inMode.filter((w) => (w.average ?? 0) >= RUBRIC_PASS).length,
+      })
+    return null
+  }
+}
 
 /**
  * The scoring form for one person's month: 1–5 per KPI and for the
- * attitude, with the final score worked out as it's filled in. Saves a
+ * attitude and a bonus, next to the person's own scores and what the app
+ * knows, with the final score worked out as it's filled in. Saves a
  * draft; publishing happens on the person's page. Give it a new `key` each
  * time it opens so it starts from the saved scores.
  */
@@ -101,17 +83,17 @@ export function MonthlyScoreSheet({
   onOpenChange,
   person,
   kpi,
-  review360,
-  quarter,
+  works,
+  delays,
   onSaved,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   person: MonthlyPerson
   kpi: MonthKpi
-  review360: number | null
-  /** "Q1 2027" */
-  quarter: string
+  /** The month's own. */
+  works: WorkReview[]
+  delays: Delay[]
   onSaved: () => Promise<unknown>
 }) {
   const t = useT("kpi")
@@ -124,6 +106,8 @@ export function MonthlyScoreSheet({
   )
   const [attitude, setAttitude] = React.useState(kpi.attitude)
   const [attitudeNote, setAttitudeNote] = React.useState(kpi.attitudeNote ?? "")
+  const [bonuses, setBonuses] = React.useState<BonusEntry[]>(kpi.bonuses)
+  const hintOf = useHint(kpi, works, delays)
   const [dirty, setDirty] = React.useState(false)
   const [saving, setSaving] = React.useState(false)
   const [confirmClose, setConfirmClose] = React.useState(false)
@@ -139,6 +123,7 @@ export function MonthlyScoreSheet({
     internalDays: kpi.internalDays,
     items: kpi.items.map((i) => ({ ...i, score: entries[id(i)].score })),
     attitude,
+    bonus: bonuses.reduce((sum, b) => sum + b.points, 0),
   }).final
 
   const save = async () => {
@@ -153,6 +138,7 @@ export function MonthlyScoreSheet({
         key: i.key,
         ...entries[id(i)],
       })),
+      bonuses,
     }).catch(() => ({ success: false, error: t("errSave") }))
     if (!result.success) toast.error(result.error ?? t("errSave"))
     else {
@@ -219,6 +205,7 @@ export function MonthlyScoreSheet({
                       .map((item) => {
                         const label = item.label ? t(item.label) : item.key
                         const entry = entries[id(item)]
+                        const hint = hintOf(item)
                         return (
                           <div
                             key={item.key}
@@ -235,6 +222,18 @@ export function MonthlyScoreSheet({
                                     .filter(Boolean)
                                     .join(" · ")}
                                 </p>
+                                {hint && <p className="text-meta">{hint}</p>}
+                                {(item.self !== null || item.selfNote) && (
+                                  <p className="text-meta">
+                                    {[
+                                      item.self !== null &&
+                                        t("selfScore", { n: item.self }),
+                                      item.selfNote,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                )}
                               </div>
                               <ScorePicker
                                 label={label}
@@ -267,10 +266,7 @@ export function MonthlyScoreSheet({
                 <div className="min-w-0">
                   <h2 className="text-foreground text-sm">{t("attitude")}</h2>
                   <p className="text-muted-foreground text-meta">
-                    {t("attitudeTarget")}{" "}
-                    {review360 === null
-                      ? t("review360None", { quarter })
-                      : t("review360", { quarter, n: Math.round(review360) })}
+                    {t("attitudeTarget")}
                   </p>
                 </div>
                 <ScorePicker
@@ -294,6 +290,13 @@ export function MonthlyScoreSheet({
                 }}
               />
             </section>
+            <BonusFields
+              value={bonuses}
+              onChange={(next) => {
+                setDirty(true)
+                setBonuses(next)
+              }}
+            />
           </div>
         </div>
 
@@ -319,7 +322,7 @@ export function MonthlyScoreSheet({
             )}
           </div>
           <Button
-            disabled={saving || !dirty}
+            disabled={saving || !dirty || !bonusesAreValid(bonuses)}
             onClick={async () => {
               if (await save()) onOpenChange(false)
             }}

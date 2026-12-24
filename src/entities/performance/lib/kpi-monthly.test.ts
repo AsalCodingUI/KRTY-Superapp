@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest"
 import {
+  addWorkingDays,
   availableDays,
   averageScore,
+  bonusesAreValid,
   categoryFor,
+  hasRubric,
   isKpiScore,
+  isRubricKpi,
   KPI_DEFINITIONS,
   KPI_MODES,
   KPI_ROLES,
@@ -11,7 +15,10 @@ import {
   monthResult,
   monthsOf,
   quarterOfMonth,
+  quarterScore,
   roundScore,
+  RUBRIC_CRITERIA,
+  rubricAverage,
   splitIsValid,
   usesMonthlyKpi,
   weeksOf,
@@ -161,8 +168,21 @@ describe("monthResult", () => {
   })
 })
 
+describe("quarterScore", () => {
+  it("is 90% the months and 10% the 360 (spec test 2)", () => {
+    expect(roundScore(quarterScore([82, 78.7, 80], 4)!)).toBe(80.2)
+    expect(quarterScore([80, 80, 80], 5)).toBeCloseTo(82)
+  })
+  it("is the months alone without a 360 result", () => {
+    expect(quarterScore([80, null, 70], null)).toBe(75)
+  })
+  it("needs a published month", () => {
+    expect(quarterScore([null, null, null], 5)).toBeNull()
+  })
+})
+
 describe("averageScore", () => {
-  it("averages the months of a quarter (spec test 2)", () => {
+  it("averages the months of a quarter", () => {
     expect(roundScore(averageScore([82, 78.7, 80])!)).toBe(80.2)
   })
 
@@ -249,5 +269,68 @@ describe("availableDays", () => {
     expect(splitIsValid(2.3, 2.7, 5)).toBe(false)
     expect(splitIsValid(-1, 6, 5)).toBe(false)
     expect(splitIsValid(0, 0, 0)).toBe(false)
+  })
+})
+
+describe("bonus", () => {
+  it("adds up to five points, each with a reason", () => {
+    expect(bonusesAreValid([])).toBe(true)
+    expect(
+      bonusesAreValid([
+        { points: 3, reason: "Featured di Behance" },
+        { points: 2, reason: "Dribbble Popular" },
+      ]),
+    ).toBe(true)
+    expect(bonusesAreValid([{ points: 6, reason: "x" }])).toBe(false)
+    expect(
+      bonusesAreValid([
+        { points: 3, reason: "x" },
+        { points: 3, reason: "y" },
+      ]),
+    ).toBe(false)
+    expect(bonusesAreValid([{ points: -1, reason: "x" }])).toBe(false)
+    expect(bonusesAreValid([{ points: 1.5, reason: "x" }])).toBe(false)
+    expect(bonusesAreValid([{ points: 1, reason: " " }])).toBe(false)
+  })
+})
+
+describe("rubric", () => {
+  const scores = {
+    c_brief: 4,
+    c_visual: 4,
+    c_consistent: 3,
+    c_ready: 5,
+    c_explain: 3,
+  }
+
+  it("weights the criteria, 100 in total", () => {
+    expect(weightsAreValid([...RUBRIC_CRITERIA])).toBe(true)
+    expect(rubricAverage(scores)).toBeCloseTo(3.8)
+  })
+
+  it("waits for all five", () => {
+    expect(rubricAverage({ ...scores, c_ready: null })).toBeNull()
+  })
+
+  it("belongs to one KPI per mode for everyone but PMs", () => {
+    for (const role of KPI_ROLES)
+      for (const mode of KPI_MODES)
+        expect(
+          KPI_DEFINITIONS[role][mode].filter((d) =>
+            isRubricKpi({ mode, key: d.key }),
+          ),
+        ).toHaveLength(hasRubric(role) ? 1 : 0)
+  })
+})
+
+describe("addWorkingDays", () => {
+  it("skips weekends and holidays", () => {
+    // Wednesday 3 February 2027 → Wednesday 10 February.
+    expect(addWorkingDays("2027-02-03", 5, new Set())).toBe("2027-02-10")
+    expect(addWorkingDays("2027-02-03", 5, new Set(["2027-02-08"]))).toBe(
+      "2027-02-11",
+    )
+    // Published on a Saturday: Monday is the first day.
+    expect(addWorkingDays("2027-02-06", 5, new Set())).toBe("2027-02-12")
   })
 })

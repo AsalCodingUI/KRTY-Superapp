@@ -4,6 +4,7 @@ import {
   getPeriodLock,
   getTeamKpi,
 } from "@/app/(main)/performance/actions/kpi-actions"
+import { getWorkLog } from "@/app/(main)/performance/actions/kpi-inputs-actions"
 import {
   getDayAllocations,
   getMonthlyKpi,
@@ -32,6 +33,7 @@ const readers = {
   "kpi-monthly": (q) => getMonthlyKpi(q("userId"), q("scope")),
   "kpi-monthly-team": (q) => getMonthlyTeam(q("scope")),
   "kpi-days": (q) => getDayAllocations(q("month")),
+  "kpi-work": (q) => getWorkLog(q("month")),
   "my-review": (q) => getMyReview(q("quarter")),
   "my-review-of": (q) => getMyReviewOf(q("cycleId"), q("revieweeId")),
   "review-status-for": (q) => getReviewStatusFor(q("userId"), q("quarter")),
